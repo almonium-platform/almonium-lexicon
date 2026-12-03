@@ -32,11 +32,14 @@ and key without a constraint.
   `X-Almonium-Books-Signature`, no older than five minutes. The secret is the
   backends' publisher secret; it lives in the infra vault, never here.
 - `ask/Dictionary.java` is a contract with `../almonium-be`
-  (`learning/lexicon/door/Dictionary.java`). A question added, renamed or
-  reshaped here is changed there in the same piece of work. Add; do not change
-  what an older backend still asks, because the backends deploy on their own
-  schedule. An answer may gain a field; it may not lose or rename one a
-  released backend reads.
+  (`learning/lexicon/door/Dictionary.java`): the same questions, and answers of
+  the same shapes. `DictionaryContractTest` writes the interface out as text
+  and compares it with `src/test/resources/lexicon/dictionary-contract.txt`,
+  and the backend's test of the same name compares its copy with the same
+  file. After a change, copy `target/dictionary-contract.txt` over that file in
+  both repositories. Add, do not change: this service is released first and
+  serves backends that have not been released yet, so a new question or a new
+  field of an answer is safe and a renamed or removed one is not.
 - The entry schema (`src/main/resources/lexicon/entry.schema.json` and its
   public copy) is derived in `../almonium-be/scripts/lexicon_research`; read
   `../almonium-be/docs/LEXICON.md` before changing what an entry may contain.

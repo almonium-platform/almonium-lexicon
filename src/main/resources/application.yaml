@@ -25,6 +25,7 @@ spring:
       idle-timeout: 600000
       connection-timeout: 30000
       max-lifetime: 1800000
+      connection-test-query: SELECT 1
   liquibase:
     change-log: classpath:db/changelog/db.changelog-master.yaml
 

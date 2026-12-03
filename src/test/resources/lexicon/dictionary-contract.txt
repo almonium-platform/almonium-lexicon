@@ -1,0 +1,42 @@
+definition(String, String): Optional<String>
+detail(String, String, String, UUID): Optional<WordDetail>
+explain(String, String): LexiconMiss
+facts(UUID): Optional<SenseFacts>
+lemmas(): List<LemmaCount>
+lookup(String, String): Optional<LexiconEntryResponse>
+matchingLanguages(String, String): List<String>
+readings(String, String): List<Reading>
+sample(String, String, int): List<HigherLowerWord>
+senseTarget(String, UUID): Optional<Target>
+senseVersions(UUID): List<SenseVersion>
+standing(List<Reported>): List<Standing>
+suggest(String, String, String, int): List<LexiconSuggestion>
+wordTarget(String, String): Optional<Target>
+
+record Capabilities(forms: boolean, senseCefr: boolean, ipa: boolean, ipaAudio: boolean, parts: boolean, relations: boolean)
+record ClipView(id: UUID, engine: String, voice: String, pace: BigDecimal, format: String, durationMs: int, status: String, url: String)
+record CueView(kind: String, text: String, difficulty: String)
+record ExampleView(text: String, origin: String, translation: Map<String, String>)
+record FormView(id: UUID, form: String, features: Map<String, Object>, varieties: List<String>, senseKeys: List<UUID>, reading: String, notation: String, note: String)
+record GlossView(text: String, exact: Boolean, collidesWith: String)
+record HigherLowerWord(headword: String, gloss: String, perMillion: double, rank: int)
+record HomophoneView(lemma: String, pos: String, varieties: List<String>)
+record LemmaCount(language: String, lemmas: long)
+record LexemeView(id: UUID, headword: String, lemma: String, pos: String, homographNo: int, kind: String, grammar: Map<String, Object>, spellings: List<Map<String, Object>>, components: List<Map<String, Object>>, separable: Boolean, zipf: Double, status: String, matchedForm: FormView, forms: List<FormView>, pronunciations: List<PronunciationView>, senses: List<SenseView>, relations: List<RelationView>, homophones: List<HomophoneView>, parts: List<PartView>, capabilities: Capabilities, provenance: Provenance)
+record LexiconEntryResponse(language: String, text: String, lexemes: List<LexemeView>)
+record LexiconMiss(kind: LexiconMissKind, word: String, suggestions: List<LexiconSuggestion>)
+enum LexiconMissKind {NOT_WRITTEN, NAME, SHORTENED_OR_MISSPELLED, FRAGMENT, UNKNOWN}
+record LexiconSuggestion(headword: String, pos: String, gender: String, gloss: String, zipf: Double)
+record PartView(text: String, gloss: String, role: String)
+record PronunciationView(id: UUID, formId: UUID, variety: String, rank: int, phonemic: String, reading: String, notation: String, accent: Integer, spelling: String, note: String, status: String, clips: List<ClipView>)
+record Provenance(writer: String, model: String, promptVersion: String, registerVersion: String, schemaVersion: String, entryVersion: int, builtAt: Instant)
+record Reading(lemma: String, ipa: String, zipf: double)
+record RegionScope(variety: String, extent: String)
+record RelationView(type: String, lemma: String, pos: String, lexemeId: UUID, evidence: String, senses: List<Integer>)
+record Reported(language: String, headword: String, senseKey: UUID)
+record SenseFacts(senseKey: UUID, language: String, headword: String, partOfSpeech: String, wordGrammar: String, definition: String, cefr: String, labels: String, regions: String, grammar: String, frames: String, collocations: String, antonyms: String, standardAlternative: String, examples: List<String>)
+record SenseVersion(language: String, headword: String, version: int, writer: String, builtAt: Instant, sense: Map<String, Object>, retiredTowards: String)
+record SenseView(id: UUID, key: UUID, position: int, definition: String, cefr: String, cefrSource: String, labels: Map<String, Object>, grammar: Map<String, Object>, frames: List<String>, patterns: List<Map<String, Object>>, collocations: List<String>, antonyms: List<Map<String, Object>>, spellings: List<String>, standardAlternative: String, regions: List<RegionScope>, glosses: Map<String, List<GlossView>>, examples: List<ExampleView>, cues: List<CueView>)
+record Standing(definition: String, zipf: BigDecimal, currentVersion: int)
+record Target(lexemeId: UUID, headword: String, entryVersion: int)
+record WordDetail(lemma: String, ipa: String, clipId: UUID, pos: String, definition: String, spellings: List<String>)

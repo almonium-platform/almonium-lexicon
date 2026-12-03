@@ -7,13 +7,9 @@ on:
         required: true
         type: string
     secrets:
-      INFRA_REPO_CHECKOUT_KEY:
-        required: true
       CLOUD_KEY:
         required: true
       CLOUD_KNOWN_HOSTS:
-        required: true
-      ANSIBLE_VAULT_PASSWORD_ALL:
         required: true
       ANSIBLE_VAULT_PASSWORD_ALMONIUM_SHARED:
         required: true
@@ -22,8 +18,7 @@ jobs:
   deploy:
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    # One dictionary serves production and staging alike, so there is one environment to deploy.
-    environment: prod
+    # One dictionary serves production and staging alike, so there is one place to deploy.
     concurrency:
       group: deploy-almonium-lexicon
       cancel-in-progress: false
@@ -46,7 +41,6 @@ jobs:
         with:
           repository: almonium-platform/almonium-infra
           path: almonium-infra
-          ssh-key: ${{ secrets.INFRA_REPO_CHECKOUT_KEY }}
 
       - name: Prepare vault password files
         shell: bash
@@ -54,7 +48,6 @@ jobs:
           set -euo pipefail
           mkdir -p ~/.ansible
           umask 077
-          printf "%s" "${{ secrets.ANSIBLE_VAULT_PASSWORD_ALL }}" > ~/.ansible/vault-all
           printf "%s" "${{ secrets.ANSIBLE_VAULT_PASSWORD_ALMONIUM_SHARED }}" > ~/.ansible/vault-almonium-shared
 
       - name: Run Ansible Playbook
@@ -67,7 +60,6 @@ jobs:
           options: |
             -i inventory/hosts.ini
             --limit almonium
-            --vault-id all@/home/runner/.ansible/vault-all
             --vault-id almonium_shared@/home/runner/.ansible/vault-almonium-shared
             --extra-vars deploy_image_digest=${{ inputs.image_digest }}
             --extra-vars deploy_gh_actor=${{ github.actor }}
