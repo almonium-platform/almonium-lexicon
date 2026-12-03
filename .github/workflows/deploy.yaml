@@ -1,0 +1,33 @@
+name: Deploy
+
+# Every push to `main` builds the image and deploys the one dictionary that production and staging both ask.
+# Dispatch with a digest to put an earlier image back.
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+    inputs:
+      image_digest:
+        description: 'OPTIONAL: Re-deploy an existing immutable image digest.'
+        required: false
+        type: string
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  build:
+    if: inputs.image_digest == ''
+    uses: ./.github/workflows/reusable-build.yaml
+    with:
+      commit_sha: ${{ github.sha }}
+
+  deploy:
+    needs: build
+    # A supplied digest skips the build; !cancelled() keeps the explicit check in charge so that still deploys.
+    if: ${{ !cancelled() && (needs.build.result == 'success' || needs.build.result == 'skipped') }}
+    uses: ./.github/workflows/reusable-deploy.yaml
+    with:
+      image_digest: ${{ inputs.image_digest || needs.build.outputs.image_digest }}
+    secrets: inherit

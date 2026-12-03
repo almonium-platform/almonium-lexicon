@@ -1,0 +1,79 @@
+# Almonium Lexicon Agent Guide
+
+This repository is the Almonium dictionary as a service of its own: Java 25,
+Spring Boot, PostgreSQL. It was taken out of `../almonium-be` on 3 December 2026
+so that the dictionary exists once. Production's and staging's backends both ask
+it, and the paid API will be served from it.
+
+## What it holds and who talks to it
+
+- The `lexicon` schema of its own database (`almonium_lexicon` when deployed):
+  entries, senses, forms, pronunciations and their audio clips, the published
+  versions of every entry, the index of spellings.
+- **Publishers** (the entry writers' publish program, the audio and spelling
+  loaders) send signed requests to `/internal/lexicon/entries`,
+  `/internal/lexicon/pronunciations` and `/internal/lexicon/spellings`.
+- **Backends** ask `POST /internal/lexicon/ask` with
+  `{"ask": "<question>", "with": [arguments]}`, signed the same way. The
+  questions are the methods of `ask/Dictionary.java`; the backend keeps a copy
+  of that interface and reads the answers into the same shapes.
+- **Anyone** may read `/public/lexicon/**`: an entry, suggestions, a clip, the
+  entry schema.
+- A front door for API customers (keys, quotas) is not built yet.
+
+It keeps nothing about members. Reports on entries, comparisons bought by a
+member and cards live in the backend, which names words and senses here by id
+and key without a constraint.
+
+## Rules
+
+- The signature is HMAC-SHA256 of `"{timestamp}."` and the raw body under
+  `LEXICON_PUBLISHER_SECRET`, in the headers `X-Almonium-Books-Timestamp` and
+  `X-Almonium-Books-Signature`, no older than five minutes. The secret is the
+  backends' publisher secret; it lives in the infra vault, never here.
+- `ask/Dictionary.java` is a contract with `../almonium-be`
+  (`learning/lexicon/door/Dictionary.java`). A question added, renamed or
+  reshaped here is changed there in the same piece of work. Add; do not change
+  what an older backend still asks, because the backends deploy on their own
+  schedule. An answer may gain a field; it may not lose or rename one a
+  released backend reads.
+- The entry schema (`src/main/resources/lexicon/entry.schema.json` and its
+  public copy) is derived in `../almonium-be/scripts/lexicon_research`; read
+  `../almonium-be/docs/LEXICON.md` before changing what an entry may contain.
+- Liquibase change sets in `src/main/resources/db/changelog/changes` are
+  immutable once committed, and only add: the service is replaced slot by slot
+  and the book processor reads the schema directly with a read-only login.
+- One instance serves production and staging. There is no staging copy: a
+  change is tried locally and by the tests.
+- Keep controllers thin, persistence in repositories, mapping in mappers.
+- Stage files by explicit path, review `git diff --cached`, make focused
+  commits, never amend.
+
+## Local run
+
+The database is one more database in the backend's local PostgreSQL
+(`../almonium-be/docker-compose.local.yaml` starts it and this service):
+
+```bash
+./mvnw -Dmaven.test.skip=true package
+docker compose -f ../almonium-be/docker-compose.local.yaml up -d --build almonium-lexicon
+```
+
+`.env.template` lists the settings for running the jar by hand.
+
+## Verification
+
+```bash
+./mvnw verify
+```
+
+Integration tests start PostgreSQL with Testcontainers and need a Docker
+daemon. Spotless checks formatting during the build; run `spotless:apply` when
+formatting changes are intended.
+
+## Deployment
+
+A push to `main` builds a `linux/arm64` image tagged by commit and runs
+`playbook-deploy-almonium-lexicon.yaml` from `../almonium-infra`, which swaps
+two slots behind `lexicon.almonium.com`. Dispatch the workflow with an image
+digest to put an earlier image back. Do not deploy by hand over SSH.

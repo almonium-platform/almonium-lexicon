@@ -1,0 +1,50 @@
+server:
+  port: ${LOCAL_PORT:8080}
+  servlet:
+    context-path: ${CONTEXT_PATH:/v1}
+  forward-headers-strategy: framework
+
+spring:
+  application.name: almonium-lexicon
+  config:
+    import: optional:file:.env[.properties]
+  servlet:
+    multipart:
+      max-file-size: 50MB
+      max-request-size: 52MB
+  jpa:
+    open-in-view: false
+    hibernate.ddl-auto: validate
+  datasource:
+    url: jdbc:postgresql://${DB_HOST}:${DB_PORT}/${DB_NAME}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+    hikari:
+      maximum-pool-size: 8
+      minimum-idle: 2
+      idle-timeout: 600000
+      connection-timeout: 30000
+      max-lifetime: 1800000
+  liquibase:
+    change-log: classpath:db/changelog/db.changelog-master.yaml
+
+management:
+  endpoints.web.exposure.include: health,info,prometheus
+  metrics:
+    tags.application: almonium-lexicon
+
+app:
+  lexicon:
+    # The secret a publisher of entries, clips and spellings signs with, and a backend that asks the dictionary.
+    # One value for everyone who may: it is the publisher secret of the Almonium backends.
+    publisher-secret: ${LEXICON_PUBLISHER_SECRET}
+  # Pronunciation clips: files under local-dir by default, an S3-compatible bucket (Cloudflare R2) when deployed.
+  audio:
+    store: ${AUDIO_STORE:filesystem}
+    local-dir: ${AUDIO_LOCAL_DIR:./out/audio}
+    s3:
+      endpoint: ${AUDIO_S3_ENDPOINT:}
+      region: ${AUDIO_S3_REGION:}
+      bucket: ${AUDIO_S3_BUCKET:}
+      access-key-id: ${AUDIO_S3_ACCESS_KEY_ID:}
+      secret-access-key: ${AUDIO_S3_SECRET_ACCESS_KEY:}

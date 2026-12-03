@@ -1,0 +1,24 @@
+server:
+  servlet:
+    context-path: /v1
+
+spring:
+  datasource:
+    url: jdbc:tc:postgresql:///
+    driver-class-name: org.testcontainers.jdbc.ContainerDatabaseDriver
+    hikari:
+      # Every cached test context keeps its pool open; at Hikari's default of ten idle connections each they pass
+      # what the test PostgreSQL allows.
+      minimum-idle: 1
+      idle-timeout: 10000
+  jpa:
+    open-in-view: false
+  liquibase:
+    change-log: classpath:db/changelog/db.changelog-master.yaml
+
+app:
+  lexicon:
+    publisher-secret: test-publisher-secret
+  audio:
+    store: filesystem
+    local-dir: ./target/test-audio

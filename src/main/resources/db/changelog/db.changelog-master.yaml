@@ -1,0 +1,11 @@
+databaseChangeLog:
+  - changeSet:
+      id: 20261203-baseline
+      author: almonium
+      comment: The lexicon schema as it left the application's database.
+      changes:
+        - sqlFile:
+            path: changes/20261203-baseline.sql
+            relativeToChangelogFile: true
+            splitStatements: false
+            stripComments: false

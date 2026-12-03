@@ -1,0 +1,9 @@
+# folders
+target
+out
+.idea
+
+# files
+*.iml
+.env*
+!.env.template

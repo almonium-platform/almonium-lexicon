@@ -1,0 +1,269 @@
+package com.almonium.lexicon.service;
+
+import com.almonium.lexicon.dto.response.LexiconEntryResponse;
+import com.almonium.lexicon.dto.response.LexiconEntryResponse.HomophoneView;
+import com.almonium.lexicon.dto.response.LexiconMiss;
+import com.almonium.lexicon.dto.response.LexiconSuggestion;
+import com.almonium.lexicon.mapper.LexiconEntryMapper;
+import com.almonium.lexicon.model.entity.AudioClip;
+import com.almonium.lexicon.model.entity.Lexeme;
+import com.almonium.lexicon.model.entity.LexemeForm;
+import com.almonium.lexicon.model.enums.LexiconMissKind;
+import com.almonium.lexicon.repository.AudioClipRepository;
+import com.almonium.lexicon.repository.LexemeFormRepository;
+import com.almonium.lexicon.repository.LexemeRepository;
+import com.almonium.lexicon.repository.SpellingStore;
+import com.almonium.lexicon.repository.SpellingStore.Near;
+import com.almonium.lexicon.repository.SpellingStore.Spelling;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+import java.util.stream.Collectors;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * Resolves a reader's word to its lexemes: those it names directly, by headword or lemma, come first; then those it
+ * is an inflected form of, each remembering which form matched. A word that is neither is looked for among the
+ * spellings other entries answer for (colour under color, signed under sign), then with its accents set aside (cafe
+ * under café), and last in the index of spellings, which knows the forms no entry lists (walked under walk). When
+ * all of that finds nothing, {@link #explain} says what the word is: one not written yet, a name, a misspelling.
+ */
+@Service
+@RequiredArgsConstructor
+@Transactional(readOnly = true)
+public class LexiconLookupService {
+    /** A word shorter than this is offered no near spellings: every short word is near a dozen others. */
+    private static final int SHORTEST_CORRECTED = 4;
+
+    /** A spelling the index itself calls a misspelling is offered them one letter sooner (teh, the). */
+    private static final int SHORTEST_MISSPELLING = 3;
+
+    /** From this length on a word may be two edits from what was meant, below it one. */
+    private static final int TWO_EDITS_FROM = 6;
+
+    private static final int SUGGESTIONS = 3;
+    private static final Set<String> WRITABLE_AS_IT_IS = Set.of("marginal", "alternative");
+
+    private final LexemeRepository lexemeRepository;
+    private final LexemeFormRepository formRepository;
+    private final AudioClipRepository clipRepository;
+    private final SpellingStore spellingStore;
+    private final LexiconEntryMapper mapper;
+
+    public Optional<LexiconEntryResponse> lookup(String language, String text) {
+        String normalized = WordNormalizer.normalize(text);
+        Map<Lexeme, LexemeForm> matches = new LinkedHashMap<>();
+        for (Lexeme lexeme : lexemeRepository.findByLanguageAndNormalizedWord(language, normalized)) {
+            matches.put(lexeme, null);
+        }
+        for (LexemeForm form : formRepository.findByLanguageAndNormalizedFormOrderByPosition(language, normalized)) {
+            if (!matches.containsKey(form.getLexeme())) {
+                matches.put(form.getLexeme(), form);
+            }
+        }
+        if (matches.isEmpty()) {
+            for (Lexeme lexeme : lexemeRepository.findByLanguageAndAlias(language, normalized)) {
+                matches.put(lexeme, null);
+            }
+        }
+        if (matches.isEmpty()) {
+            for (Lexeme lexeme : lexemeRepository.findByLanguageAndFoldedWord(language, normalized)) {
+                matches.put(lexeme, null);
+            }
+            for (LexemeForm form : formRepository.findByLanguageAndFoldedForm(language, normalized)) {
+                matches.putIfAbsent(form.getLexeme(), form);
+            }
+        }
+        if (matches.isEmpty()) {
+            for (Spelling spelling : spellingStore.find(language, normalized)) {
+                entriesOf(language, spelling.lemmas())
+                        .forEach(lexeme -> matches.put(lexeme, formNoEntryLists(lexeme, spelling.spelling())));
+                if (!matches.isEmpty()) {
+                    break;
+                }
+            }
+        }
+        if (matches.isEmpty()) {
+            return Optional.empty();
+        }
+        return Optional.of(
+                mapper.toResponse(language, text, matches, clipsOf(matches.keySet()), homophonesOf(matches)));
+    }
+
+    /**
+     * What a word {@link #lookup} found nothing for is, as far as the index of spellings can tell. A form is traced
+     * to its word (flâneries to flânerie) so that the answer names the entry to write; a spelling the index calls a
+     * shortening or does not know at all comes with the entries spelled nearly like it.
+     */
+    public LexiconMiss explain(String language, String text) {
+        String normalized = WordNormalizer.normalize(text);
+        Optional<Spelling> found =
+                spellingStore.find(language, normalized).stream().findFirst();
+        if (found.isEmpty()) {
+            return new LexiconMiss(LexiconMissKind.UNKNOWN, null, near(language, normalized, SHORTEST_CORRECTED));
+        }
+        Spelling spelling = found.get();
+        String unfit = spelling.unfit();
+        if (unfit == null || WRITABLE_AS_IT_IS.contains(unfit)) {
+            return notWritten(spelling.word() == null ? spelling.spelling() : spelling.word());
+        }
+        return switch (unfit) {
+            case SpellingStore.UNFIT_FORM -> ofAForm(language, spelling);
+            case SpellingStore.UNFIT_NAME -> new LexiconMiss(LexiconMissKind.NAME, null, List.of());
+            case SpellingStore.UNFIT_SHORTENED ->
+                new LexiconMiss(
+                        LexiconMissKind.SHORTENED_OR_MISSPELLED,
+                        null,
+                        near(language, normalized, SHORTEST_MISSPELLING));
+            case SpellingStore.UNFIT_FRAGMENT -> new LexiconMiss(LexiconMissKind.FRAGMENT, null, List.of());
+            default -> notWritten(spelling.spelling());
+        };
+    }
+
+    /**
+     * A form whose word has no entry. The dictionary holds the frequent words, so when the same letters with a
+     * capital are a name (paris, a form of the rare pari; alpes), the reader meant the name. Otherwise the first of
+     * its words worth an entry is the word to write.
+     */
+    private LexiconMiss ofAForm(String language, Spelling form) {
+        if (form.nameWithACapital()) {
+            return new LexiconMiss(LexiconMissKind.NAME, null, List.of());
+        }
+        boolean ofAName = false;
+        for (String lemma : form.lemmas()) {
+            String unfit = spellingStore.find(language, WordNormalizer.normalize(lemma)).stream()
+                    .findFirst()
+                    .map(Spelling::unfit)
+                    .orElse(null);
+            if (unfit == null || WRITABLE_AS_IT_IS.contains(unfit)) {
+                return notWritten(lemma);
+            }
+            ofAName |= SpellingStore.UNFIT_NAME.equals(unfit);
+        }
+        return ofAName
+                ? new LexiconMiss(LexiconMissKind.NAME, null, List.of())
+                : new LexiconMiss(
+                        LexiconMissKind.UNKNOWN,
+                        null,
+                        near(language, WordNormalizer.normalize(form.spelling()), SHORTEST_CORRECTED));
+    }
+
+    private static LexiconMiss notWritten(String word) {
+        return new LexiconMiss(LexiconMissKind.NOT_WRITTEN, word, List.of());
+    }
+
+    /**
+     * The entries spelled nearly like the word: those the fewest edits away and no others, the commoner word first.
+     * Two letters changed about count as one edit, as a typing hand makes them (recieve, receive). A word shorter
+     * than {@code shortest} is offered none.
+     */
+    private List<LexiconSuggestion> near(String language, String normalized, int shortest) {
+        int length = normalized.codePointCount(0, normalized.length());
+        if (length < shortest || normalized.chars().anyMatch(Character::isWhitespace)) {
+            return List.of();
+        }
+        int allowed = length >= TWO_EDITS_FROM ? 2 : 1;
+        record Scored(Near near, int edits) {}
+        List<Scored> scored = spellingStore.near(language, normalized, 2).stream()
+                .map(near ->
+                        new Scored(near, EditDistance.between(normalized, WordNormalizer.normalize(near.headword()))))
+                .filter(candidate -> candidate.edits() > 0 && candidate.edits() <= allowed)
+                .toList();
+        int fewest = scored.stream().mapToInt(Scored::edits).min().orElse(0);
+        return scored.stream()
+                .filter(candidate -> candidate.edits() == fewest)
+                .sorted(Comparator.comparing(
+                        candidate -> candidate.near().zipf(), Comparator.nullsLast(Comparator.reverseOrder())))
+                .limit(SUGGESTIONS)
+                .map(candidate -> new LexiconSuggestion(
+                        candidate.near().headword(),
+                        candidate.near().pos(),
+                        null,
+                        null,
+                        candidate.near().zipf() == null
+                                ? null
+                                : candidate.near().zipf().doubleValue()))
+                .toList();
+    }
+
+    private List<Lexeme> entriesOf(String language, List<String> lemmas) {
+        if (lemmas.isEmpty()) {
+            return List.of();
+        }
+        return lexemeRepository.findByLanguageAndWordIn(
+                language, lemmas.stream().map(WordNormalizer::normalize).toList());
+    }
+
+    /** The reader's word as a form of the lexeme, for a form the entry does not list; it is never stored. */
+    private static LexemeForm formNoEntryLists(Lexeme lexeme, String spelling) {
+        LexemeForm form = new LexemeForm();
+        form.setLexeme(lexeme);
+        form.setLanguage(lexeme.getLanguage());
+        form.setForm(spelling);
+        form.setNormalizedForm(spelling);
+        return form;
+    }
+
+    /** Languages other than {@code excludedLanguage} whose lexicon answers for {@code text}, best match first. */
+    public List<String> matchingLanguages(String excludedLanguage, String text) {
+        String normalized = WordNormalizer.normalize(text);
+        if (normalized.isEmpty()) {
+            return List.of();
+        }
+        return lexemeRepository.findMatchingLanguages(excludedLanguage, normalized);
+    }
+
+    /** Up to {@code limit} headwords beginning with {@code prefix}, glossed in {@code fluent} where the entry can. */
+    public List<LexiconSuggestion> suggest(String language, String prefix, String fluent, int limit) {
+        String escaped = WordNormalizer.normalize(prefix).replaceAll("([\\\\%_])", "\\\\$1");
+        return lexemeRepository.suggest(language, escaped + "%", fluent, limit).stream()
+                .map(row -> new LexiconSuggestion(
+                        row.getHeadword(),
+                        row.getPos(),
+                        row.getGender(),
+                        row.getGloss(),
+                        row.getZipf() == null ? null : row.getZipf().doubleValue()))
+                .toList();
+    }
+
+    /** Every clip of these lexemes in one query, by pronunciation, so the mapper never asks per pronunciation. */
+    /**
+     * Words said like the lexemes the reader's word names directly, by lexeme, with the varieties that say them
+     * alike. A lexeme reached through one of its forms gets none: saw sounds like nothing see does.
+     */
+    private Map<UUID, List<HomophoneView>> homophonesOf(Map<Lexeme, LexemeForm> matches) {
+        List<UUID> named = matches.entrySet().stream()
+                .filter(match -> match.getValue() == null)
+                .map(match -> match.getKey().getId())
+                .toList();
+        if (named.isEmpty()) {
+            return Map.of();
+        }
+        record Word(String lexeme, String lemma, String pos) {}
+        Map<Word, List<String>> varieties = new LinkedHashMap<>();
+        for (LexemeRepository.SpokenAlike row : lexemeRepository.findSpokenAlike(named)) {
+            varieties
+                    .computeIfAbsent(new Word(row.getLexeme(), row.getLemma(), row.getPos()), word -> new ArrayList<>())
+                    .add(row.getVariety());
+        }
+        Map<UUID, List<HomophoneView>> homophones = new LinkedHashMap<>();
+        varieties.forEach((word, said) -> homophones
+                .computeIfAbsent(UUID.fromString(word.lexeme()), lexeme -> new ArrayList<>())
+                .add(new HomophoneView(word.lemma(), word.pos(), List.copyOf(said))));
+        return homophones;
+    }
+
+    private Map<UUID, List<AudioClip>> clipsOf(Collection<Lexeme> lexemes) {
+        List<UUID> ids = lexemes.stream().map(Lexeme::getId).toList();
+        return clipRepository.findByLexemeIds(ids).stream()
+                .collect(Collectors.groupingBy(clip -> clip.getPronunciation().getId()));
+    }
+}
