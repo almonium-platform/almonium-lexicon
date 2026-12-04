@@ -51,6 +51,12 @@ and key without a constraint.
 - Keep controllers thin, persistence in repositories, mapping in mappers.
 - Stage files by explicit path, review `git diff --cached`, make focused
   commits, never amend.
+- Push when done. After a verified commit, push it to `main` without asking
+  first: the owner wants finished work deployed, and a commit left local slows
+  everyone down. A push also carries any other unpushed commits on `main`;
+  that is expected. If the remote moved, rebase onto it and push. Stop to ask
+  only when you know the push would ship something broken or half-done. Never
+  force-push a shared branch.
 
 ## Local run
 
