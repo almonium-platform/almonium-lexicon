@@ -41,8 +41,8 @@ and key without a constraint.
   serves backends that have not been released yet, so a new question or a new
   field of an answer is safe and a renamed or removed one is not.
 - The entry schema (`src/main/resources/lexicon/entry.schema.json` and its
-  public copy) is derived in `../almonium-be/scripts/lexicon_research`; read
-  `../almonium-be/docs/LEXICON.md` before changing what an entry may contain.
+  public copy) is derived in `../almonium-studio/lexicon`; read
+  `../almonium-studio/docs/LEXICON.md` before changing what an entry may contain.
 - Liquibase change sets in `src/main/resources/db/changelog/changes` are
   immutable once committed, and only add: the service is replaced slot by slot
   and the studio reads the schema directly with a read-only login.

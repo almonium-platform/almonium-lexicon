@@ -38,7 +38,7 @@ class LexiconSchemaControllerTest {
         assertThat(trees.readTree(body)).isEqualTo(read(LexiconSchemaController.LOCATION));
     }
 
-    /** Stale after a change to the schema: run scripts/lexicon_research/published_schema.py, which writes both. */
+    /** Stale after a change to the schema: run the studio's lexicon/published_schema.py, which writes both. */
     @Test
     void isThePublishedSchemaWithoutWhatIsThePipelinesOwn() throws IOException {
         ObjectNode published = (ObjectNode) read("lexicon/entry.schema.json");

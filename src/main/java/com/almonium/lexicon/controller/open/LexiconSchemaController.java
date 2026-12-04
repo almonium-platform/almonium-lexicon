@@ -17,7 +17,7 @@ import org.springframework.web.bind.annotation.RestController;
 /**
  * The schema of an entry, for the Lexicon API page's download. It is the published schema without the keys that are
  * the pipeline's own (which writer, model and prompt wrote an entry, what ingest dropped or retired): both files are
- * written by {@code scripts/lexicon_research/published_schema.py}, and a test holds this one against the other, so
+ * written by {@code lexicon/published_schema.py} of the studio (almonium-studio), and a test holds this one against the other, so
  * the web client keeps no copy that could fall behind.
  */
 @RestController

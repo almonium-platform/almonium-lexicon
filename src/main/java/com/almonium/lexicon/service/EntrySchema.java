@@ -26,7 +26,7 @@ import org.springframework.stereotype.Component;
 
 /**
  * The schema of a published entry (version 4, draft 2020-12): the writers' schema with what the ingest step adds,
- * derived from it by {@code scripts/lexicon_research/published_schema.py}, whose test fails when this copy is stale.
+ * derived from it by {@code lexicon/published_schema.py} of the studio (almonium-studio), whose test fails when this copy is stale.
  * A body that does not pass it is refused before anything is written, with the schema's own message naming the
  * field. What the schema cannot say is checked after it. A variety, wherever one is named (a transcription, a
  * spelling, a form, grammar that differs by variety), is one the product's catalogue lists for the entry's language

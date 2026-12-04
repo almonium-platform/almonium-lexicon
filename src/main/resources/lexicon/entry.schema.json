@@ -1,6 +1,6 @@
 {
  "$schema": "https://json-schema.org/draft/2020-12/schema",
- "title": "Lexicon entry as it is published, schema version 4: the entry a writer returned (scripts/lexicon_research/entry.schema.v4.json) as ingest_v4.py cleans it. Derived by published_schema.py; never edited by hand",
+ "title": "Lexicon entry as it is published, schema version 4: the entry a writer returned (lexicon/entry.schema.v4.json) as ingest_v4.py cleans it. Derived by published_schema.py; never edited by hand",
  "type": "object",
  "required": [
   "language",
