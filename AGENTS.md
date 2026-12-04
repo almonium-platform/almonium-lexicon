@@ -27,6 +27,12 @@ it, and the paid API will be served from it.
   `WANTED_WRITING_TIME` (15 minutes) is handed out again, three times at most.
   `WANTED_DAILY_ALLOWANCE` (300) is how many are handed out in a day, the
   guard on what readers' lookups may spend; past it a reader is told `LATER`.
+  Nobody asks on a timer: `take` with `"hold": seconds` is held open until a
+  word is wanted, and the question `awaited` is held until the word a reader
+  waits for is published or given up (`WantedWait`, woken by `WantedSignal`,
+  25 seconds at most, 100 held at once). The signal is in this process;
+  while two slots run during a rollout a waiter is at worst as late as its
+  own hold.
 - **Anyone** may read `/public/lexicon/**`: an entry, suggestions, a clip, the
   entry schema.
 - A front door for API customers (keys, quotas) is not built yet.

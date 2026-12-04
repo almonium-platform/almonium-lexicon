@@ -33,6 +33,13 @@ public interface Dictionary {
      */
     Wanted want(String language, String text);
 
+    /**
+     * How the request for the entry {@code text} lacks stands, asking for nothing: a word no reader asked for is
+     * not wanted. While the word is in line or being written the answer is held for up to {@code seconds} and
+     * given the moment the entry is published or given up, so a reader's screen waits on it and not on a timer.
+     */
+    Wanted awaited(String language, String text, int seconds);
+
     List<String> matchingLanguages(String excludedLanguage, String text);
 
     List<LexiconSuggestion> suggest(String language, String prefix, String fluent, int limit);

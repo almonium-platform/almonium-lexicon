@@ -2,7 +2,9 @@ package com.almonium.lexicon.controller.internal;
 
 import com.almonium.lexicon.config.PublisherSignature;
 import com.almonium.lexicon.repository.WantedWordStore.Taken;
+import com.almonium.lexicon.service.WantedWait;
 import com.almonium.lexicon.service.WantedWords;
+import java.time.Duration;
 import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -27,10 +29,12 @@ public class WantedWordController {
     private static final int MOST_AT_ONCE = 20;
 
     private final WantedWords wanted;
+    private final WantedWait waiting;
     private final PublisherSignature signature;
     private final ObjectMapper objectMapper;
 
-    public record Take(Integer limit) {}
+    /** {@code hold}: seconds the request is held when nothing is wanted, answered the moment a word is. */
+    public record Take(Integer limit, Integer hold) {}
 
     public record TakenWords(List<Taken> words) {}
 
@@ -49,7 +53,8 @@ public class WantedWordController {
         if (limit < 1 || limit > MOST_AT_ONCE) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Between 1 and " + MOST_AT_ONCE + " at once");
         }
-        return new TakenWords(wanted.take(limit));
+        int hold = take.hold() == null ? 0 : Math.max(0, take.hold());
+        return new TakenWords(waiting.take(limit, Duration.ofSeconds(hold)));
     }
 
     @PostMapping("/failed")

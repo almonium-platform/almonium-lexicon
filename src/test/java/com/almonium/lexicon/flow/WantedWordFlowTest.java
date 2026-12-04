@@ -14,9 +14,12 @@ import com.almonium.lexicon.repository.WantedWordStore.Taken;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 import org.junit.jupiter.api.BeforeEach;
@@ -148,6 +151,67 @@ class WantedWordFlowTest {
     }
 
     @Test
+    void aWriterThatWaitsIsHandedAWordTheMomentItIsWanted() throws Exception {
+        CompletableFuture<List<Taken>> waiting = CompletableFuture.supplyAsync(() -> take(1, 20));
+        Thread.sleep(300);
+        assertThat(waiting).isNotDone();
+
+        dictionary.want("en", "antennas");
+
+        assertThat(waiting.get(5, TimeUnit.SECONDS)).extracting(Taken::word).containsExactly("antenna");
+        assertThat(rows()).containsExactly("en antenna writing asked 1");
+    }
+
+    @Test
+    void aWriterThatWaitsForNothingIsAnsweredWhenItsTimeIsUp() {
+        long began = System.nanoTime();
+
+        assertThat(take(1, 1)).isEmpty();
+
+        assertThat(Duration.ofNanos(System.nanoTime() - began))
+                .isBetween(Duration.ofMillis(900), Duration.ofSeconds(5));
+    }
+
+    @Test
+    void aReaderThatWaitsIsToldTheMomentTheEntryIsPublished() throws Exception {
+        dictionary.want("en", "antennas");
+        take(1);
+        CompletableFuture<Wanted> waiting =
+                CompletableFuture.supplyAsync(() -> dictionary.awaited("en", "antennas", 20));
+        Thread.sleep(300);
+        assertThat(waiting).isNotDone();
+
+        publish("antenna");
+
+        assertThat(waiting.get(5, TimeUnit.SECONDS)).isEqualTo(new Wanted("antennas", WantedState.WRITTEN));
+    }
+
+    @Test
+    void aReaderThatWaitsIsToldTheMomentTheWriterGivesTheWordUp() throws Exception {
+        dictionary.want("en", "doomscroll");
+        Taken taken = take(1).getFirst();
+        CompletableFuture<Wanted> waiting =
+                CompletableFuture.supplyAsync(() -> dictionary.awaited("en", "doomscroll", 20));
+        Thread.sleep(300);
+
+        failed(taken.id(), "the writers' gate stops it");
+
+        assertThat(waiting.get(5, TimeUnit.SECONDS)).isEqualTo(new Wanted("doomscroll", WantedState.FAILED));
+    }
+
+    @Test
+    void askingHowARequestStandsAsksForNothing() {
+        assertThat(dictionary.awaited("en", "program", 0)).isEqualTo(new Wanted(null, WantedState.NOT_WANTED));
+        assertThat(dictionary.awaited("en", "David", 20)).isEqualTo(new Wanted(null, WantedState.NOT_WANTED));
+        assertThat(rows()).isEmpty();
+
+        dictionary.want("en", "program");
+
+        assertThat(dictionary.awaited("en", "program", 0)).isEqualTo(new Wanted("program", WantedState.QUEUED));
+        assertThat(rows()).containsExactly("en program waiting asked 1");
+    }
+
+    @Test
     void onlyASignedCallTakesWords() {
         byte[] body = "{\"limit\":1}".getBytes(StandardCharsets.UTF_8);
         assertThatThrownBy(() -> writer.take(System.currentTimeMillis() / 1000, "not-a-signature", body))
@@ -173,7 +237,11 @@ class WantedWordFlowTest {
     }
 
     private List<Taken> take(int limit) {
-        byte[] body = ("{\"limit\":" + limit + "}").getBytes(StandardCharsets.UTF_8);
+        return take(limit, 0);
+    }
+
+    private List<Taken> take(int limit, int hold) {
+        byte[] body = ("{\"limit\":" + limit + ",\"hold\":" + hold + "}").getBytes(StandardCharsets.UTF_8);
         long timestamp = System.currentTimeMillis() / 1000;
         return objectMapper
                 .convertValue(writer.take(timestamp, sign(timestamp, body), body), TakenWords.class)

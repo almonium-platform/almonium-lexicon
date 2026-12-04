@@ -18,7 +18,9 @@ import com.almonium.lexicon.repository.SpellTheSoundStore.Reading;
 import com.almonium.lexicon.repository.SpellTheSoundStore.WordDetail;
 import com.almonium.lexicon.service.LexiconLookupService;
 import com.almonium.lexicon.service.SenseVersions;
+import com.almonium.lexicon.service.WantedWait;
 import com.almonium.lexicon.service.WantedWords;
+import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -31,6 +33,7 @@ import org.springframework.stereotype.Component;
 public class StoredDictionary implements Dictionary {
     private final LexiconLookupService lookupService;
     private final WantedWords wantedWords;
+    private final WantedWait wantedWait;
     private final HigherLowerWordStore higherLowerWords;
     private final SpellTheSoundStore soundSpellings;
     private final LemmaCountStore sizes;
@@ -51,6 +54,11 @@ public class StoredDictionary implements Dictionary {
     @Override
     public Wanted want(String language, String text) {
         return wantedWords.want(language, text);
+    }
+
+    @Override
+    public Wanted awaited(String language, String text, int seconds) {
+        return wantedWait.standing(language, text, Duration.ofSeconds(Math.max(0, seconds)));
     }
 
     @Override

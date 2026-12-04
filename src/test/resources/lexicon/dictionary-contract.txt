@@ -1,3 +1,4 @@
+awaited(String, String, int): Wanted
 definition(String, String): Optional<String>
 detail(String, String, String, UUID): Optional<WordDetail>
 explain(String, String): LexiconMiss

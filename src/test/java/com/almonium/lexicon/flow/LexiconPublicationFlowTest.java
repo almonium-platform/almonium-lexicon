@@ -761,6 +761,7 @@ class LexiconPublicationFlowTest {
         questions.put("lookup", List.of("en", "antennae"));
         questions.put("explain", List.of("en", "antena"));
         questions.put("want", List.of("en", "antena"));
+        questions.put("awaited", List.of("en", "antena", 0));
         questions.put("matchingLanguages", List.of("fr", "antenna"));
         questions.put("suggest", Arrays.asList("en", "ant", null, 5));
         questions.put("sample", List.of("en", "uk", 5));
@@ -791,6 +792,7 @@ class LexiconPublicationFlowTest {
                         .asString())
                 .isEqualTo("antenna");
         assertThat(answers.get("want").path("state").asString()).isEqualTo("NOT_WANTED");
+        assertThat(answers.get("awaited").path("state").asString()).isEqualTo("NOT_WANTED");
         assertThat(answers.get("matchingLanguages")).hasSize(1);
         assertThat(answers.get("lemmas").get(0).path("language").asString()).isEqualTo("EN");
         assertThat(answers.get("senseTarget").path("headword").asString()).isEqualTo("antenna");

@@ -32,16 +32,19 @@ public class WantedWords {
 
     private final LexiconLookupService lookup;
     private final WantedWordStore store;
+    private final WantedSignal signal;
     private final int dailyAllowance;
     private final Duration writingTime;
 
     public WantedWords(
             LexiconLookupService lookup,
             WantedWordStore store,
+            WantedSignal signal,
             @Value("${app.lexicon.wanted.daily-allowance}") int dailyAllowance,
             @Value("${app.lexicon.wanted.writing-time}") Duration writingTime) {
         this.lookup = lookup;
         this.store = store;
+        this.signal = signal;
         this.dailyAllowance = dailyAllowance;
         this.writingTime = writingTime;
     }
@@ -58,15 +61,37 @@ public class WantedWords {
         }
         String word = miss.word();
         String state = store.ask(language, word, WordNormalizer.normalize(word), now);
-        return new Wanted(
-                word,
-                switch (state) {
-                    case WantedWordStore.WRITING -> WantedState.WRITING;
-                    case WantedWordStore.FAILED -> WantedState.FAILED;
-                    // Its entry is published and this spelling still finds none: there is nothing more to wait for.
-                    case WantedWordStore.WRITTEN -> WantedState.FAILED;
-                    default -> leftToday(now) > 0 ? WantedState.QUEUED : WantedState.LATER;
-                });
+        if (WantedWordStore.WAITING.equals(state)) {
+            signal.changed();
+        }
+        return new Wanted(word, told(state, now));
+    }
+
+    /** How the request for {@code text}'s entry stands, asking for nothing: a word never asked for is not wanted. */
+    @Transactional(readOnly = true)
+    public Wanted standing(String language, String text) {
+        if (lookup.lookup(language, text).isPresent()) {
+            return new Wanted(text, WantedState.WRITTEN);
+        }
+        LexiconMiss miss = lookup.explain(language, text);
+        if (miss.kind() != LexiconMissKind.NOT_WRITTEN || miss.word() == null) {
+            return new Wanted(null, WantedState.NOT_WANTED);
+        }
+        String word = miss.word();
+        Instant now = Instant.now();
+        return store.state(language, WordNormalizer.normalize(word))
+                .map(state -> new Wanted(word, told(state, now)))
+                .orElseGet(() -> new Wanted(null, WantedState.NOT_WANTED));
+    }
+
+    private WantedState told(String state, Instant now) {
+        return switch (state) {
+            case WantedWordStore.WRITING -> WantedState.WRITING;
+            case WantedWordStore.FAILED -> WantedState.FAILED;
+            // Its entry is published and this spelling still finds none: there is nothing more to wait for.
+            case WantedWordStore.WRITTEN -> WantedState.FAILED;
+            default -> leftToday(now) > 0 ? WantedState.QUEUED : WantedState.LATER;
+        };
     }
 
     /** The oldest requests, for a writer that will publish their entries; no more than today's allowance leaves. */
@@ -81,13 +106,16 @@ public class WantedWords {
     /** The writer could not write the word; false when it was not this writer's to refuse. */
     public boolean failed(UUID id, String reason) {
         String failure = reason == null || reason.isBlank() ? "no reason given" : reason.strip();
-        return store.failed(
+        boolean recorded = store.failed(
                 id, failure.length() > FAILURE_LENGTH ? failure.substring(0, FAILURE_LENGTH) : failure, Instant.now());
+        signal.changed();
+        return recorded;
     }
 
     /** An entry was published under this headword: whoever waited for it has it. */
     public void written(String language, String headword) {
         store.written(language, WordNormalizer.normalize(headword), Instant.now());
+        signal.changed();
     }
 
     private int leftToday(Instant now) {
