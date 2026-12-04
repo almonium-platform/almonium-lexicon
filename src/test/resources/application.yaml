@@ -21,4 +21,4 @@ app:
     publisher-secret: test-publisher-secret
   audio:
     store: filesystem
-    local-dir: ./target/test-audio
+    local-dir: ./target/test-audio/${random.uuid}
