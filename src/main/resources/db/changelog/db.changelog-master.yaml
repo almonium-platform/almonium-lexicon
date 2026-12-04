@@ -9,3 +9,13 @@ databaseChangeLog:
             relativeToChangelogFile: true
             splitStatements: false
             stripComments: false
+  - changeSet:
+      id: 20261205-wanted-word
+      author: almonium
+      comment: The words readers looked up that have no entry yet, waiting for the studio to write them.
+      changes:
+        - sqlFile:
+            path: changes/20261205-wanted-word.sql
+            relativeToChangelogFile: true
+            splitStatements: true
+            stripComments: true

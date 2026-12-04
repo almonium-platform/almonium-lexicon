@@ -62,6 +62,7 @@ public class LexiconPublicationService {
     private final RejectedHeadwordRepository rejectedHeadwordRepository;
     private final EntryVersionRepository entryVersionRepository;
     private final EntryAliasRepository aliasRepository;
+    private final WantedWords wantedWords;
 
     public EntryPublicationResult publish(EntryPublication publication) {
         EntryDocument entry = publication.entry();
@@ -108,6 +109,7 @@ public class LexiconPublicationService {
         writeAliases(entry);
         recordVerdict(entry, publication, now);
         recordVersion(entry, publication, now);
+        wantedWords.written(language, headword);
         return EntryPublicationResult.accepted(language, headword, placements.size());
     }
 

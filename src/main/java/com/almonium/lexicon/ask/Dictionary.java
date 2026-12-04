@@ -5,6 +5,7 @@ import com.almonium.lexicon.dto.response.LexiconEntryResponse;
 import com.almonium.lexicon.dto.response.LexiconMiss;
 import com.almonium.lexicon.dto.response.LexiconSuggestion;
 import com.almonium.lexicon.dto.response.SenseVersion;
+import com.almonium.lexicon.dto.response.Wanted;
 import com.almonium.lexicon.repository.LemmaCountStore.LemmaCount;
 import com.almonium.lexicon.repository.ReportedWordStore.Target;
 import com.almonium.lexicon.repository.SenseFactsStore.SenseFacts;
@@ -25,6 +26,12 @@ public interface Dictionary {
 
     /** What a reader's word is when {@link #lookup} has nothing under it. */
     LexiconMiss explain(String language, String text);
+
+    /**
+     * Asks for the entry a reader's word lacks to be written, and says how that request stands. It is put on the
+     * list only when {@link #explain} would call it not written; asking again is how a reader waits.
+     */
+    Wanted want(String language, String text);
 
     List<String> matchingLanguages(String excludedLanguage, String text);
 

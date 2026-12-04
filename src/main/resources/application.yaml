@@ -39,6 +39,12 @@ app:
     # The secret a publisher of entries, clips and spellings signs with, and a backend that asks the dictionary.
     # One value for everyone who may: it is the publisher secret of the Almonium backends.
     publisher-secret: ${LEXICON_PUBLISHER_SECRET}
+    # Words readers looked up that have no entry are written on request (WantedWords). No more than the daily
+    # allowance is handed to the writer between two UTC midnights; a word taken and neither published nor refused
+    # within the writing time is handed out again.
+    wanted:
+      daily-allowance: ${WANTED_DAILY_ALLOWANCE:300}
+      writing-time: ${WANTED_WRITING_TIME:15m}
   # Pronunciation clips: files under local-dir by default, an S3-compatible bucket (Cloudflare R2) when deployed.
   audio:
     store: ${AUDIO_STORE:filesystem}

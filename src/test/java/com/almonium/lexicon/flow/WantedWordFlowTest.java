@@ -1,0 +1,254 @@
+package com.almonium.lexicon.flow;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import com.almonium.lexicon.ask.Dictionary;
+import com.almonium.lexicon.config.PostgresContainer;
+import com.almonium.lexicon.controller.internal.LexiconPublicationController;
+import com.almonium.lexicon.controller.internal.SpellingIndexController;
+import com.almonium.lexicon.controller.internal.WantedWordController;
+import com.almonium.lexicon.dto.response.Wanted;
+import com.almonium.lexicon.model.enums.WantedState;
+import com.almonium.lexicon.repository.WantedWordStore.Taken;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
+import java.util.HexFormat;
+import java.util.List;
+import java.util.UUID;
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.testcontainers.context.ImportTestcontainers;
+import org.springframework.core.io.ClassPathResource;
+import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.web.server.ResponseStatusException;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
+
+/**
+ * A reader's word the dictionary would write and has not is put on a list when a backend asks for it, once however
+ * often it is asked; the studio's writer takes the oldest, and publishing the word's entry closes the request. Two
+ * words may leave in a day here, so the third waits for the next.
+ */
+@SpringBootTest(properties = "app.lexicon.wanted.daily-allowance=2")
+@ImportTestcontainers(PostgresContainer.class)
+class WantedWordFlowTest {
+    private static final String SECRET = "test-publisher-secret";
+
+    @Autowired
+    LexiconPublicationController publishing;
+
+    @Autowired
+    SpellingIndexController indexing;
+
+    @Autowired
+    WantedWordController writer;
+
+    @Autowired
+    Dictionary dictionary;
+
+    @Autowired
+    ObjectMapper objectMapper;
+
+    @Autowired
+    JdbcTemplate jdbc;
+
+    @BeforeEach
+    void anIndexAndNoEntries() {
+        jdbc.update("delete from lexicon.lexeme");
+        jdbc.update("delete from lexicon.entry_version");
+        jdbc.update("delete from lexicon.entry_alias");
+        jdbc.update("delete from lexicon.spelling");
+        jdbc.update("delete from lexicon.wanted_word");
+        index(
+                row("antenna", "antenna", "L", List.of(), null),
+                row("antennas", null, "F", List.of("antenna"), "form"),
+                row("program", "program", "L", List.of(), null),
+                row("doomscroll", "doomscroll", "L", List.of(), null),
+                row("david", "David", "LMN", List.of(), "name"),
+                row("progarm", null, "X", List.of(), "shortened"));
+    }
+
+    @Test
+    void aWordAskedForIsWrittenOnceAndItsPublicationClosesTheRequest() {
+        assertThat(dictionary.want("en", "Antennas")).isEqualTo(new Wanted("antenna", WantedState.QUEUED));
+        assertThat(dictionary.want("en", "antenna")).isEqualTo(new Wanted("antenna", WantedState.QUEUED));
+        assertThat(rows()).containsExactly("en antenna waiting asked 2");
+
+        List<Taken> taken = take(5);
+        assertThat(taken).extracting(Taken::language, Taken::word).containsExactly(tuple("en", "antenna"));
+        assertThat(dictionary.want("en", "antennas")).isEqualTo(new Wanted("antenna", WantedState.WRITING));
+        assertThat(take(5)).isEmpty();
+
+        publish("antenna");
+
+        assertThat(dictionary.want("en", "antennas")).isEqualTo(new Wanted("antennas", WantedState.WRITTEN));
+        assertThat(rows()).containsExactly("en antenna written asked 3");
+    }
+
+    @Test
+    void whatTheDictionaryWouldNotWriteIsNotPutOnTheList() {
+        assertThat(dictionary.want("en", "David")).isEqualTo(new Wanted(null, WantedState.NOT_WANTED));
+        assertThat(dictionary.want("en", "progarm")).isEqualTo(new Wanted(null, WantedState.NOT_WANTED));
+        assertThat(dictionary.want("en", "qqqzz")).isEqualTo(new Wanted(null, WantedState.NOT_WANTED));
+        assertThat(rows()).isEmpty();
+    }
+
+    @Test
+    void noMoreThanADaysAllowanceIsHandedToTheWriter() {
+        dictionary.want("en", "antenna");
+        dictionary.want("en", "program");
+        dictionary.want("en", "doomscroll");
+
+        assertThat(take(5)).extracting(Taken::word).containsExactly("antenna", "program");
+        assertThat(take(5)).isEmpty();
+        assertThat(dictionary.want("en", "doomscroll")).isEqualTo(new Wanted("doomscroll", WantedState.LATER));
+
+        // A new day: what was taken yesterday no longer counts.
+        jdbc.update("update lexicon.wanted_word set taken_at = taken_at - interval '1 day' where taken_at is not null");
+        jdbc.update("update lexicon.wanted_word set state = 'written' where state = 'writing'");
+        assertThat(dictionary.want("en", "doomscroll")).isEqualTo(new Wanted("doomscroll", WantedState.QUEUED));
+        assertThat(take(5)).extracting(Taken::word).containsExactly("doomscroll");
+    }
+
+    @Test
+    void aWordWhoseWriterNeverCameBackIsHandedOutAgainAndThenGivenUp() {
+        dictionary.want("en", "antenna");
+        UUID id = take(1).getFirst().id();
+        assertThat(take(1)).isEmpty();
+
+        longAgo();
+        assertThat(take(1)).extracting(Taken::id).containsExactly(id);
+        longAgo();
+        assertThat(take(1)).extracting(Taken::id).containsExactly(id);
+        longAgo();
+
+        assertThat(take(1)).isEmpty();
+        assertThat(dictionary.want("en", "antenna")).isEqualTo(new Wanted("antenna", WantedState.FAILED));
+        assertThat(jdbc.queryForObject("select failure from lexicon.wanted_word", String.class))
+                .isEqualTo("taken 3 times and never finished");
+    }
+
+    @Test
+    void theWriterSaysWhenItCouldNotWriteAWord() {
+        dictionary.want("en", "doomscroll");
+        UUID id = take(1).getFirst().id();
+
+        assertThat(failed(id, "the writer answered with no entry")).isTrue();
+        assertThat(failed(id, "again")).isFalse();
+        assertThat(dictionary.want("en", "doomscroll")).isEqualTo(new Wanted("doomscroll", WantedState.FAILED));
+        assertThat(take(1)).isEmpty();
+    }
+
+    @Test
+    void onlyASignedCallTakesWords() {
+        byte[] body = "{\"limit\":1}".getBytes(StandardCharsets.UTF_8);
+        assertThatThrownBy(() -> writer.take(System.currentTimeMillis() / 1000, "not-a-signature", body))
+                .isInstanceOfSatisfying(
+                        ResponseStatusException.class,
+                        refused -> assertThat(refused.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED));
+    }
+
+    private static org.assertj.core.groups.Tuple tuple(Object... values) {
+        return org.assertj.core.groups.Tuple.tuple(values);
+    }
+
+    private List<String> rows() {
+        return jdbc.queryForList(
+                "select language || ' ' || word || ' ' || state || ' asked ' || asked from lexicon.wanted_word"
+                        + " order by first_asked_at",
+                String.class);
+    }
+
+    private void longAgo() {
+        jdbc.update("update lexicon.wanted_word set taken_at = taken_at - interval '16 minutes'"
+                + " where state = 'writing'");
+    }
+
+    private List<Taken> take(int limit) {
+        byte[] body = ("{\"limit\":" + limit + "}").getBytes(StandardCharsets.UTF_8);
+        long timestamp = System.currentTimeMillis() / 1000;
+        return objectMapper
+                .convertValue(writer.take(timestamp, sign(timestamp, body), body), TakenWords.class)
+                .words();
+    }
+
+    private record TakenWords(List<Taken> words) {}
+
+    private boolean failed(UUID id, String reason) {
+        ObjectNode failure = objectMapper.createObjectNode();
+        failure.put("id", id.toString());
+        failure.put("reason", reason);
+        byte[] body = objectMapper.writeValueAsBytes(failure);
+        long timestamp = System.currentTimeMillis() / 1000;
+        return objectMapper
+                .valueToTree(writer.failed(timestamp, sign(timestamp, body), body))
+                .get("recorded")
+                .asBoolean();
+    }
+
+    private ObjectNode row(String spelling, String word, String flags, List<String> lemmas, String unfit) {
+        ObjectNode row = objectMapper.createObjectNode();
+        row.put("spelling", spelling);
+        row.put("word", word);
+        row.put("flags", flags);
+        ArrayNode of = row.putArray("lemmas");
+        lemmas.forEach(of::add);
+        row.put("unfit", unfit);
+        return row;
+    }
+
+    private void index(ObjectNode... rows) {
+        ObjectNode batch = objectMapper.createObjectNode();
+        batch.put("language", "en");
+        batch.put("build", "build-1");
+        batch.put("last", true);
+        ArrayNode spellings = batch.putArray("spellings");
+        for (ObjectNode row : rows) {
+            spellings.add(row);
+        }
+        byte[] body = objectMapper.writeValueAsBytes(batch);
+        long timestamp = System.currentTimeMillis() / 1000;
+        indexing.put(timestamp, sign(timestamp, body), body);
+    }
+
+    private void publish(String headword) {
+        ArrayNode batch = objectMapper.createArrayNode();
+        ObjectNode publication = batch.addObject();
+        publication.put("writer", "cc-claude-opus-5-5-v4");
+        try {
+            publication.set(
+                    "entry",
+                    objectMapper.readTree(
+                            new ClassPathResource("lexicon/" + headword + ".json").getContentAsByteArray()));
+        } catch (IOException exception) {
+            throw new UncheckedIOException(exception);
+        }
+        publication.put("built_at", "2026-10-12T10:00:00Z");
+        byte[] body = objectMapper.writeValueAsBytes(batch);
+        long timestamp = System.currentTimeMillis() / 1000;
+        assertThat(publishing
+                        .publish(timestamp, sign(timestamp, body), body)
+                        .getBody()
+                        .toString())
+                .doesNotContain("accepted=false");
+    }
+
+    private static String sign(long timestamp, byte[] body) {
+        try {
+            Mac mac = Mac.getInstance("HmacSHA256");
+            mac.init(new SecretKeySpec(SECRET.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
+            mac.update((timestamp + ".").getBytes(StandardCharsets.UTF_8));
+            return HexFormat.of().formatHex(mac.doFinal(body));
+        } catch (Exception exception) {
+            throw new IllegalStateException(exception);
+        }
+    }
+}

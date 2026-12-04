@@ -5,6 +5,7 @@ import com.almonium.lexicon.dto.response.LexiconEntryResponse;
 import com.almonium.lexicon.dto.response.LexiconMiss;
 import com.almonium.lexicon.dto.response.LexiconSuggestion;
 import com.almonium.lexicon.dto.response.SenseVersion;
+import com.almonium.lexicon.dto.response.Wanted;
 import com.almonium.lexicon.repository.HigherLowerWordStore;
 import com.almonium.lexicon.repository.LemmaCountStore;
 import com.almonium.lexicon.repository.LemmaCountStore.LemmaCount;
@@ -17,6 +18,7 @@ import com.almonium.lexicon.repository.SpellTheSoundStore.Reading;
 import com.almonium.lexicon.repository.SpellTheSoundStore.WordDetail;
 import com.almonium.lexicon.service.LexiconLookupService;
 import com.almonium.lexicon.service.SenseVersions;
+import com.almonium.lexicon.service.WantedWords;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -28,6 +30,7 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 public class StoredDictionary implements Dictionary {
     private final LexiconLookupService lookupService;
+    private final WantedWords wantedWords;
     private final HigherLowerWordStore higherLowerWords;
     private final SpellTheSoundStore soundSpellings;
     private final LemmaCountStore sizes;
@@ -43,6 +46,11 @@ public class StoredDictionary implements Dictionary {
     @Override
     public LexiconMiss explain(String language, String text) {
         return lookupService.explain(language, text);
+    }
+
+    @Override
+    public Wanted want(String language, String text) {
+        return wantedWords.want(language, text);
     }
 
     @Override
