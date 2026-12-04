@@ -24,8 +24,8 @@ public class DictionaryAskController {
 
     @PostMapping
     public ResponseEntity<byte[]> ask(
-            @RequestHeader("X-Almonium-Books-Timestamp") long timestamp,
-            @RequestHeader("X-Almonium-Books-Signature") String signed,
+            @RequestHeader("X-Almonium-Studio-Timestamp") long timestamp,
+            @RequestHeader("X-Almonium-Studio-Signature") String signed,
             @RequestBody byte[] body) {
         signature.verify(timestamp, signed, body);
         return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body(answers.to(body));

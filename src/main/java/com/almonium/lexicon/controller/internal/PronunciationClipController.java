@@ -42,8 +42,8 @@ public class PronunciationClipController {
 
     @GetMapping
     public List<UnvoicedPronunciation> list(
-            @RequestHeader("X-Almonium-Books-Timestamp") long timestamp,
-            @RequestHeader("X-Almonium-Books-Signature") String signed,
+            @RequestHeader("X-Almonium-Studio-Timestamp") long timestamp,
+            @RequestHeader("X-Almonium-Studio-Signature") String signed,
             @RequestParam String language,
             @RequestParam String without,
             @RequestParam(defaultValue = "" + DEFAULT_LIMIT) int limit,
@@ -63,8 +63,8 @@ public class PronunciationClipController {
 
     @PutMapping("/{id}/clips")
     public ClipSubmissionResult put(
-            @RequestHeader("X-Almonium-Books-Timestamp") long timestamp,
-            @RequestHeader("X-Almonium-Books-Signature") String signed,
+            @RequestHeader("X-Almonium-Studio-Timestamp") long timestamp,
+            @RequestHeader("X-Almonium-Studio-Signature") String signed,
             @PathVariable UUID id,
             @RequestBody byte[] body) {
         signature.verify(timestamp, signed, body);

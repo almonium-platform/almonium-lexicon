@@ -117,8 +117,8 @@ class PronunciationClipControllerTest {
         mvc.perform(get("/internal/lexicon/pronunciations")
                         .param("language", "fr")
                         .param("without", "clip")
-                        .header("X-Almonium-Books-Timestamp", timestamp)
-                        .header("X-Almonium-Books-Signature", "00"))
+                        .header("X-Almonium-Studio-Timestamp", timestamp)
+                        .header("X-Almonium-Studio-Signature", "00"))
                 .andExpect(status().isUnauthorized());
         mvc.perform(put("/internal/lexicon/pronunciations/{id}/clips", UUID.randomUUID())
                         .contentType(MediaType.APPLICATION_JSON)
@@ -190,8 +190,8 @@ class PronunciationClipControllerTest {
 
     private static HttpHeaders signed(long timestamp, byte[] body) {
         HttpHeaders headers = new HttpHeaders();
-        headers.set("X-Almonium-Books-Timestamp", Long.toString(timestamp));
-        headers.set("X-Almonium-Books-Signature", sign(timestamp, body));
+        headers.set("X-Almonium-Studio-Timestamp", Long.toString(timestamp));
+        headers.set("X-Almonium-Studio-Signature", sign(timestamp, body));
         return headers;
     }
 

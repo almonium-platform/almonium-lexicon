@@ -47,8 +47,8 @@ public class LexiconPublicationController {
 
     @PutMapping
     public ResponseEntity<?> publish(
-            @RequestHeader("X-Almonium-Books-Timestamp") long timestamp,
-            @RequestHeader("X-Almonium-Books-Signature") String signed,
+            @RequestHeader("X-Almonium-Studio-Timestamp") long timestamp,
+            @RequestHeader("X-Almonium-Studio-Signature") String signed,
             @RequestBody byte[] body) {
         signature.verify(timestamp, signed, body);
         JsonNode root;

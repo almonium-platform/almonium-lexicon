@@ -28,8 +28,8 @@ and key without a constraint.
 ## Rules
 
 - The signature is HMAC-SHA256 of `"{timestamp}."` and the raw body under
-  `LEXICON_PUBLISHER_SECRET`, in the headers `X-Almonium-Books-Timestamp` and
-  `X-Almonium-Books-Signature`, no older than five minutes. The secret is the
+  `LEXICON_PUBLISHER_SECRET`, in the headers `X-Almonium-Studio-Timestamp` and
+  `X-Almonium-Studio-Signature`, no older than five minutes. The secret is the
   backends' publisher secret; it lives in the infra vault, never here.
 - `ask/Dictionary.java` is a contract with `../almonium-be`
   (`learning/lexicon/door/Dictionary.java`): the same questions, and answers of
@@ -45,7 +45,7 @@ and key without a constraint.
   `../almonium-be/docs/LEXICON.md` before changing what an entry may contain.
 - Liquibase change sets in `src/main/resources/db/changelog/changes` are
   immutable once committed, and only add: the service is replaced slot by slot
-  and the book processor reads the schema directly with a read-only login.
+  and the studio reads the schema directly with a read-only login.
 - One instance serves production and staging. There is no staging copy: a
   change is tried locally and by the tests.
 - Keep controllers thin, persistence in repositories, mapping in mappers.
