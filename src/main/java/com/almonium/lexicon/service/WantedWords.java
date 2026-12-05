@@ -99,6 +99,12 @@ public class WantedWords {
         };
     }
 
+    /** Whether any word waits for a writer. */
+    @Transactional(readOnly = true)
+    public boolean anyWaiting() {
+        return store.anyWaiting();
+    }
+
     /** The oldest requests, for a writer that will publish their entries. */
     public List<Taken> take(int limit) {
         Instant now = Instant.now();

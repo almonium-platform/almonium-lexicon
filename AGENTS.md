@@ -39,12 +39,16 @@ implementation ran.)
   Nothing limits how many are written in a day: the daily allowance of 300
   was removed on 5 December 2026 at the owner's word, and `LATER` is no
   longer answered.
-  Nobody asks on a timer: `take` with `"hold": seconds` is held open until a
-  word is wanted, and the question `awaited` is held until the word a reader
-  waits for is published or given up (`WantedWait`, woken by `WantedSignal`,
-  25 seconds at most, 100 held at once). The signal is in this process;
-  while two slots run during a rollout a waiter is at worst as late as its
-  own hold.
+  Nobody asks on a timer: the writer's `POST /internal/lexicon/wanted/wait`
+  with `"hold": seconds` is held open until a word waits, and the question
+  `awaited` is held until the word a reader waits for is published or given
+  up (`WantedWait`, woken by `WantedSignal`, 25 seconds at most, 100 readers
+  held at once). The held `wait` hands out nothing and `take` answers at
+  once: until 5 December 2026 `take` itself was held, and a writer restarted
+  while its `take` was open left a request that outlived it and was handed
+  the next word, which then sat as `writing` with nobody writing it. The
+  signal is in this process; while two slots run during a rollout a waiter
+  is at worst as late as its own hold.
 - **Anyone** may read `/public/lexicon/**`: an entry, suggestions, a clip, the
   entry schema.
 - A front door for API customers (keys, quotas) is not built yet.

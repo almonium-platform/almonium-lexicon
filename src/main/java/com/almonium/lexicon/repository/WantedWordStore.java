@@ -52,6 +52,13 @@ public class WantedWordStore {
                 .findFirst();
     }
 
+    public boolean anyWaiting() {
+        return Boolean.TRUE.equals(jdbc.queryForObject(
+                "select exists (select 1 from lexicon.wanted_word where state = '" + WAITING + "')",
+                Map.of(),
+                Boolean.class));
+    }
+
     /** A word taken before {@code stale} and never finished is given up after {@code attempts} takings. */
     public void giveUpStale(Instant stale, int attempts, Instant now) {
         jdbc.update(

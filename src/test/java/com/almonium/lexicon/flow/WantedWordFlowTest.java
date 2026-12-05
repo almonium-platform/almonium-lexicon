@@ -152,22 +152,44 @@ class WantedWordFlowTest {
     }
 
     @Test
-    void aWriterThatWaitsIsHandedAWordTheMomentItIsWanted() throws Exception {
-        CompletableFuture<List<Taken>> waiting = CompletableFuture.supplyAsync(() -> take(1, 20));
+    void aWriterThatWaitsIsToldTheMomentAWordIsWantedAndHandedNothing() throws Exception {
+        CompletableFuture<Boolean> waiting = CompletableFuture.supplyAsync(() -> waitForOne(20));
         Thread.sleep(300);
         assertThat(waiting).isNotDone();
 
         dictionary.want("en", "antennas");
 
-        assertThat(waiting.get(5, TimeUnit.SECONDS)).extracting(Taken::word).containsExactly("antenna");
-        assertThat(rows()).containsExactly("en antenna writing asked 1");
+        assertThat(waiting.get(5, TimeUnit.SECONDS)).isTrue();
+        assertThat(rows()).containsExactly("en antenna waiting asked 1");
+        assertThat(take(1)).extracting(Taken::word).containsExactly("antenna");
+    }
+
+    @Test
+    void aWriterThatIsGoneWhileItsWaitIsHeldLosesNoWord() throws Exception {
+        CompletableFuture<Boolean> gone = CompletableFuture.supplyAsync(() -> waitForOne(20));
+        Thread.sleep(300);
+
+        dictionary.want("en", "antennas");
+        gone.get(5, TimeUnit.SECONDS);
+
+        assertThat(take(1)).extracting(Taken::word).containsExactly("antenna");
+    }
+
+    @Test
+    void aWriterIsNotKeptWaitingWhileAWordWaits() {
+        dictionary.want("en", "antennas");
+        long began = System.nanoTime();
+
+        assertThat(waitForOne(20)).isTrue();
+
+        assertThat(Duration.ofNanos(System.nanoTime() - began)).isLessThan(Duration.ofSeconds(5));
     }
 
     @Test
     void aWriterThatWaitsForNothingIsAnsweredWhenItsTimeIsUp() {
         long began = System.nanoTime();
 
-        assertThat(take(1, 1)).isEmpty();
+        assertThat(waitForOne(1)).isFalse();
 
         assertThat(Duration.ofNanos(System.nanoTime() - began))
                 .isBetween(Duration.ofMillis(900), Duration.ofSeconds(5));
@@ -248,12 +270,14 @@ class WantedWordFlowTest {
                 + " where state = 'writing'");
     }
 
-    private List<Taken> take(int limit) {
-        return take(limit, 0);
+    private boolean waitForOne(int hold) {
+        byte[] body = ("{\"hold\":" + hold + "}").getBytes(StandardCharsets.UTF_8);
+        long timestamp = System.currentTimeMillis() / 1000;
+        return writer.waitForOne(timestamp, sign(timestamp, body), body).waiting();
     }
 
-    private List<Taken> take(int limit, int hold) {
-        byte[] body = ("{\"limit\":" + limit + ",\"hold\":" + hold + "}").getBytes(StandardCharsets.UTF_8);
+    private List<Taken> take(int limit) {
+        byte[] body = ("{\"limit\":" + limit + "}").getBytes(StandardCharsets.UTF_8);
         long timestamp = System.currentTimeMillis() / 1000;
         return objectMapper
                 .convertValue(writer.take(timestamp, sign(timestamp, body), body), TakenWords.class)

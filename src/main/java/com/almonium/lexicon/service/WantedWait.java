@@ -2,9 +2,7 @@ package com.almonium.lexicon.service;
 
 import com.almonium.lexicon.dto.response.Wanted;
 import com.almonium.lexicon.model.enums.WantedState;
-import com.almonium.lexicon.repository.WantedWordStore.Taken;
 import java.time.Duration;
-import java.util.List;
 import java.util.concurrent.Semaphore;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -26,18 +24,23 @@ public class WantedWait {
     private final WantedSignal signal;
     private final Semaphore held = new Semaphore(HELD_AT_ONCE);
 
-    /** The oldest wanted words, waited for up to {@code atMost} when none is wanted now. */
-    public List<Taken> take(int limit, Duration atMost) {
+    /**
+     * Whether a word waits for a writer, waited for up to {@code atMost} when none does. It hands out nothing: a
+     * request held for seconds can outlive whoever sent it, and a word handed to a writer that is gone is written
+     * by nobody until its taking goes stale (a writer restarted twenty seconds before a reader's word met exactly
+     * this, 5 December 2026). The writer takes its words in a request of their own, answered at once.
+     */
+    public boolean wanted(Duration atMost) {
         long until = System.nanoTime() + shorter(atMost).toNanos();
         long seen = signal.seen();
-        List<Taken> taken = words.take(limit);
-        while (taken.isEmpty()
+        boolean waiting = words.anyWaiting();
+        while (!waiting
                 && until - System.nanoTime() > 0
                 && !Thread.currentThread().isInterrupted()) {
             seen = signal.after(seen, Duration.ofNanos(until - System.nanoTime()));
-            taken = words.take(limit);
+            waiting = words.anyWaiting();
         }
-        return taken;
+        return waiting;
     }
 
     /** How the request for {@code text}'s entry stands, waited on up to {@code atMost} while it is not settled. */

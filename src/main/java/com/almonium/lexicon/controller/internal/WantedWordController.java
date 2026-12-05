@@ -18,7 +18,8 @@ import org.springframework.web.server.ResponseStatusException;
 import tools.jackson.databind.ObjectMapper;
 
 /**
- * Where the studio's writer fetches the words readers are waiting for, signed like a publication. It takes some,
+ * Where the studio's writer fetches the words readers are waiting for, signed like a publication. It waits here
+ * until one is wanted, takes some,
  * publishes their entries the ordinary way (which closes each request), and says so here when it could not write
  * one.
  */
@@ -33,8 +34,12 @@ public class WantedWordController {
     private final PublisherSignature signature;
     private final ObjectMapper objectMapper;
 
-    /** {@code hold}: seconds the request is held when nothing is wanted, answered the moment a word is. */
-    public record Take(Integer limit, Integer hold) {}
+    public record Take(Integer limit) {}
+
+    /** {@code hold}: seconds the request is held while no word waits, answered the moment one does. */
+    public record Hold(Integer hold) {}
+
+    public record Waiting(boolean waiting) {}
 
     public record TakenWords(List<Taken> words) {}
 
@@ -53,8 +58,22 @@ public class WantedWordController {
         if (limit < 1 || limit > MOST_AT_ONCE) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Between 1 and " + MOST_AT_ONCE + " at once");
         }
-        int hold = take.hold() == null ? 0 : Math.max(0, take.hold());
-        return new TakenWords(waiting.take(limit, Duration.ofSeconds(hold)));
+        return new TakenWords(wanted.take(limit));
+    }
+
+    /**
+     * Held until a word waits for a writer, and hands out none: the writer that is told one waits takes it with a
+     * request of its own, so a word is only ever handed to a writer that has just asked.
+     */
+    @PostMapping("/wait")
+    public Waiting waitForOne(
+            @RequestHeader("X-Almonium-Studio-Timestamp") long timestamp,
+            @RequestHeader("X-Almonium-Studio-Signature") String signed,
+            @RequestBody byte[] body) {
+        signature.verify(timestamp, signed, body);
+        Hold hold = read(body, Hold.class);
+        int seconds = hold.hold() == null ? 0 : Math.max(0, hold.hold());
+        return new Waiting(waiting.wanted(Duration.ofSeconds(seconds)));
     }
 
     @PostMapping("/failed")
