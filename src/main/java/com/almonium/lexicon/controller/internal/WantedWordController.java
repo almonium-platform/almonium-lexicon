@@ -140,17 +140,16 @@ public class WantedWordController {
                 || draft.senses().stream()
                         .anyMatch(sense -> sense == null
                                 || invalidDraftText(sense.definition())
-                                || invalidDraftText(sense.example()))) {
+                                || invalidDraftText(sense.example())
+                                || (sense.definition().isBlank()
+                                        && sense.example().isBlank()))) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid entry draft");
         }
         return new Recorded(wanted.draft(draft.id(), draft.sequence(), draft.senses()));
     }
 
     private static boolean invalidDraftText(String text) {
-        return text == null
-                || text.isBlank()
-                || text.codePointCount(0, text.length()) > 2000
-                || text.indexOf('\0') >= 0;
+        return text == null || text.codePointCount(0, text.length()) > 2000 || text.indexOf('\0') >= 0;
     }
 
     private <T> T read(byte[] body, Class<T> shape) {

@@ -126,11 +126,12 @@ class WantedWordFlowTest {
     void aDraftWakesReadersAndItsClaimCannotChangeOrKeepItAfterPublication() throws Exception {
         dictionary.want("en", "antenna");
         UUID claim = take(1).getFirst().id();
+        var partial = new Wanted.DraftSense("A first", "");
         var first = new Wanted.DraftSense("A first definition.", "The first example.");
         var second = new Wanted.DraftSense("A second definition.", "The second example.");
-        assertThat(draft(claim, 1, List.of(first))).isTrue();
+        assertThat(draft(claim, 1, List.of(partial))).isTrue();
         var before = dictionary.awaited("en", "antennas", 0);
-        assertThat(before.draft().senses()).containsExactly(first);
+        assertThat(before.draft().senses()).containsExactly(partial);
         var waiting = CompletableFuture.supplyAsync(() -> dictionary.awaitedSince(
                 "en", "antennas", 10, "GENERATING/" + before.draft().revision()));
         assertThat(draft(claim, 2, List.of(first, second))).isTrue();
