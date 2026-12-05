@@ -44,7 +44,7 @@ import tools.jackson.databind.node.ObjectNode;
  * often it is asked; the studio's writer takes the oldest, and publishing the word's entry closes the request. Two
  * words may leave in a day here, so the third waits for the next.
  */
-@SpringBootTest(properties = "app.lexicon.wanted.daily-allowance=2")
+@SpringBootTest
 @ImportTestcontainers(PostgresContainer.class)
 class WantedWordFlowTest {
     private static final String SECRET = "test-publisher-secret";
@@ -112,18 +112,12 @@ class WantedWordFlowTest {
     }
 
     @Test
-    void noMoreThanADaysAllowanceIsHandedToTheWriter() {
+    void everyWordWantedIsHandedToTheWriterHoweverManyTheDayHasSeen() {
         dictionary.want("en", "antenna");
         dictionary.want("en", "program");
         dictionary.want("en", "doomscroll");
 
-        assertThat(take(5)).extracting(Taken::word).containsExactly("antenna", "program");
-        assertThat(take(5)).isEmpty();
-        assertThat(dictionary.want("en", "doomscroll")).isEqualTo(new Wanted("doomscroll", WantedState.LATER));
-
-        // A new day: what was taken yesterday no longer counts.
-        jdbc.update("update lexicon.wanted_word set taken_at = taken_at - interval '1 day' where taken_at is not null");
-        jdbc.update("update lexicon.wanted_word set state = 'written' where state = 'writing'");
+        assertThat(take(2)).extracting(Taken::word).containsExactly("antenna", "program");
         assertThat(dictionary.want("en", "doomscroll")).isEqualTo(new Wanted("doomscroll", WantedState.QUEUED));
         assertThat(take(5)).extracting(Taken::word).containsExactly("doomscroll");
     }

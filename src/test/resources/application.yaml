@@ -20,7 +20,6 @@ app:
   lexicon:
     publisher-secret: test-publisher-secret
     wanted:
-      daily-allowance: 300
       writing-time: 15m
   audio:
     store: filesystem

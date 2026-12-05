@@ -4,7 +4,10 @@ package com.almonium.lexicon.model.enums;
 public enum WantedState {
     /** Waiting for the writer, which takes the oldest request first. */
     QUEUED,
-    /** Waiting, and today's allowance of written requests is used up: it is written on a later day. */
+    /**
+     * Not answered since 5 December 2026, when the daily allowance it stood for was removed. It stays in the
+     * contract: the clients show its wording themselves when a wait outlasts their five minutes.
+     */
     LATER,
     /** The writer has taken it; the entry is being written. */
     WRITING,

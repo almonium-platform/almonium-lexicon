@@ -25,8 +25,9 @@ it, and the paid API will be served from it.
   publication closes the request; `POST /internal/lexicon/wanted/failed` says
   a word cannot be written. A word taken and not finished in
   `WANTED_WRITING_TIME` (15 minutes) is handed out again, three times at most.
-  `WANTED_DAILY_ALLOWANCE` (300) is how many are handed out in a day, the
-  guard on what readers' lookups may spend; past it a reader is told `LATER`.
+  Nothing limits how many are written in a day: the daily allowance of 300
+  was removed on 5 December 2026 at the owner's word, and `LATER` is no
+  longer answered.
   Nobody asks on a timer: `take` with `"hold": seconds` is held open until a
   word is wanted, and the question `awaited` is held until the word a reader
   waits for is published or given up (`WantedWait`, woken by `WantedSignal`,

@@ -52,15 +52,6 @@ public class WantedWordStore {
                 .findFirst();
     }
 
-    /** How many words the writer has taken since {@code since}; a word taken twice counts once. */
-    public int takenSince(Instant since) {
-        Integer taken = jdbc.queryForObject(
-                "select count(*) from lexicon.wanted_word where taken_at >= :since",
-                Map.of("since", Timestamp.from(since)),
-                Integer.class);
-        return taken == null ? 0 : taken;
-    }
-
     /** A word taken before {@code stale} and never finished is given up after {@code attempts} takings. */
     public void giveUpStale(Instant stale, int attempts, Instant now) {
         jdbc.update(

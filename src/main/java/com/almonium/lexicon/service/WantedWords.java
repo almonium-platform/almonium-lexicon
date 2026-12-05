@@ -8,8 +8,6 @@ import com.almonium.lexicon.repository.WantedWordStore;
 import com.almonium.lexicon.repository.WantedWordStore.Taken;
 import java.time.Duration;
 import java.time.Instant;
-import java.time.LocalDate;
-import java.time.ZoneOffset;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.beans.factory.annotation.Value;
@@ -19,8 +17,9 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * The entries readers are waiting for. A word a reader looked up that the dictionary would write and has not is
  * put on a list, once however many readers and backends ask; the studio's writer takes the oldest, writes its
- * entry and publishes it, and the publication closes the request. No more than a day's allowance is handed out in a
- * day, so that a flood of lookups cannot spend without limit: the rest wait for the next day.
+ * entry and publishes it, and the publication closes the request. Nothing here limits how many are written in a
+ * day (the owner had the daily allowance removed on 5 December 2026): every word on the list is one the dictionary
+ * would write in its list's turn anyway, and the writer's own places and the studio's gateway are what hold it.
  */
 @Service
 @Transactional
@@ -33,19 +32,16 @@ public class WantedWords {
     private final LexiconLookupService lookup;
     private final WantedWordStore store;
     private final WantedSignal signal;
-    private final int dailyAllowance;
     private final Duration writingTime;
 
     public WantedWords(
             LexiconLookupService lookup,
             WantedWordStore store,
             WantedSignal signal,
-            @Value("${app.lexicon.wanted.daily-allowance}") int dailyAllowance,
             @Value("${app.lexicon.wanted.writing-time}") Duration writingTime) {
         this.lookup = lookup;
         this.store = store;
         this.signal = signal;
-        this.dailyAllowance = dailyAllowance;
         this.writingTime = writingTime;
     }
 
@@ -99,17 +95,16 @@ public class WantedWords {
                         ? new Wanted(text, WantedState.WRITTEN)
                         // Its entry is published and this spelling still finds none: there is nothing to wait for.
                         : new Wanted(word, WantedState.FAILED);
-            default -> new Wanted(word, leftToday(now) > 0 ? WantedState.QUEUED : WantedState.LATER);
+            default -> new Wanted(word, WantedState.QUEUED);
         };
     }
 
-    /** The oldest requests, for a writer that will publish their entries; no more than today's allowance leaves. */
+    /** The oldest requests, for a writer that will publish their entries. */
     public List<Taken> take(int limit) {
         Instant now = Instant.now();
         Instant stale = now.minus(writingTime);
         store.giveUpStale(stale, ATTEMPTS, now);
-        int allowed = Math.min(limit, leftToday(now));
-        return allowed <= 0 ? List.of() : store.take(allowed, stale, now);
+        return store.take(limit, stale, now);
     }
 
     /** The writer could not write the word; false when it was not this writer's to refuse. */
@@ -125,11 +120,5 @@ public class WantedWords {
     public void written(String language, String headword) {
         store.written(language, WordNormalizer.normalize(headword), Instant.now());
         signal.changed();
-    }
-
-    private int leftToday(Instant now) {
-        Instant midnight =
-                LocalDate.ofInstant(now, ZoneOffset.UTC).atStartOfDay().toInstant(ZoneOffset.UTC);
-        return Math.max(0, dailyAllowance - store.takenSince(midnight));
     }
 }
