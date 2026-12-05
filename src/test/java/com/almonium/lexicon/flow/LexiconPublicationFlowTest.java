@@ -100,6 +100,7 @@ class LexiconPublicationFlowTest {
         jdbc.update("delete from lexicon.rejected_headword");
         jdbc.update("delete from lexicon.entry_version");
         jdbc.update("delete from lexicon.entry_alias");
+        jdbc.update("delete from lexicon.suggestion_word");
     }
 
     @Test
