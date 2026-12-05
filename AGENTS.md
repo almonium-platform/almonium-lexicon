@@ -5,6 +5,17 @@ Spring Boot, PostgreSQL. It was taken out of `../almonium-be` on 3 December 2026
 so that the dictionary exists once. Production's and staging's backends both ask
 it, and the paid API will be served from it.
 
+## Answer first, then build
+
+When the owner's message asks a question, answer it before doing anything
+else. The answers come first in the reply, in plain words, one for each
+question asked, and only then does the work start. A message that both asks
+and tells ("why three? put it in one place") gets its answers first and the
+change second. Do not answer by pointing at a change you are about to make,
+and do not leave a question for the summary at the end of the work. (The
+owner, 5 December 2026: five questions went unanswered while an
+implementation ran.)
+
 ## What it holds and who talks to it
 
 - The `lexicon` schema of its own database (`almonium_lexicon` when deployed):
