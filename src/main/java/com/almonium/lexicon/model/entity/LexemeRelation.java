@@ -45,9 +45,17 @@ public class LexemeRelation {
     String targetLemma;
     String targetPos;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "target_lexeme_id")
-    Lexeme target;
+    UUID targetKey;
+    Integer targetHomograph;
+
+    // Resolve against the current rows, including a target published after this relation.
+    @org.hibernate.annotations.Formula("""
+            (select t.id from lexicon.lexeme t
+              where t.language = (select source.language from lexicon.lexeme source where source.id = lexeme_id)
+                and t.lemma = target_lemma and t.pos = target_pos and t.homograph_no = target_homograph
+                and (t.published_key = target_key or t.published_key is null))
+            """)
+    UUID resolvedTargetId;
 
     String evidence;
 

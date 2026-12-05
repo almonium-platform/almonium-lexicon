@@ -139,7 +139,10 @@ public record EntryDocument(
         }
     }
 
-    public record RelationDocument(String type, String lemma, String pos, String why, List<Integer> senses) {}
+    public record RelationDocument(
+            String type, String lemma, String pos, String why, List<Integer> senses, RelationTarget target) {}
+
+    public record RelationTarget(UUID id, int homograph) {}
 
     public record RetiredSense(UUID id, String definition) {}
 }

@@ -46,6 +46,7 @@ public class Lexeme {
     @UuidV7
     UUID id;
 
+    UUID publishedKey;
     String language;
     String headword;
     String lemma;

@@ -184,7 +184,7 @@ public class LexiconEntryMapper {
                 relation.getType(),
                 relation.getTargetLemma(),
                 relation.getTargetPos(),
-                relation.getTarget() == null ? null : relation.getTarget().getId(),
+                relation.getResolvedTargetId(),
                 relation.getEvidence(),
                 relation.getSenses());
     }

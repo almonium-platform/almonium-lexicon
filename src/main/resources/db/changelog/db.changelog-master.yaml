@@ -60,3 +60,11 @@ databaseChangeLog:
       changes:
         - sql:
             sql: ALTER TABLE lexicon.wanted_word ADD COLUMN draft_sequence integer, ADD COLUMN draft_senses jsonb
+  - changeSet:
+      id: 20261206-relation-target
+      author: almonium
+      changes:
+        - sql:
+            sql: |
+              ALTER TABLE lexicon.lexeme ADD COLUMN published_key uuid;
+              ALTER TABLE lexicon.lexeme_relation ADD COLUMN target_key uuid, ADD COLUMN target_homograph integer;

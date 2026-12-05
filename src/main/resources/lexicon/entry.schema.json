@@ -1245,6 +1245,24 @@
       "minimum": 1
      },
      "description": "The senses, counted from 1, that the relation holds for, when not all (port: derived from porter in the carrying senses only)."
+    },
+    "target": {
+     "type": "object",
+     "required": [
+      "id",
+      "homograph"
+     ],
+     "additionalProperties": false,
+     "properties": {
+      "id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "homograph": {
+       "type": "integer",
+       "minimum": 1
+      }
+     }
     }
    }
   },

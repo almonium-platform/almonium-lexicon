@@ -21,7 +21,6 @@ import com.almonium.lexicon.model.entity.SenseExample;
 import com.almonium.lexicon.model.enums.LexiconStatus;
 import com.almonium.lexicon.repository.EntryAliasRepository;
 import com.almonium.lexicon.repository.EntryVersionRepository;
-import com.almonium.lexicon.repository.LexemeRelationRepository;
 import com.almonium.lexicon.repository.LexemeRepository;
 import com.almonium.lexicon.repository.RejectedHeadwordRepository;
 import java.math.BigDecimal;
@@ -58,7 +57,6 @@ public class LexiconPublicationService {
     private static final int COST_SCALE = 6;
 
     private final LexemeRepository lexemeRepository;
-    private final LexemeRelationRepository relationRepository;
     private final RejectedHeadwordRepository rejectedHeadwordRepository;
     private final EntryVersionRepository entryVersionRepository;
     private final EntryAliasRepository aliasRepository;
@@ -102,10 +100,6 @@ public class LexiconPublicationService {
             lexemeRepository.save(placement.lexeme());
         }
         lexemeRepository.flush();
-        for (Placement placement : placements) {
-            Lexeme lexeme = placement.lexeme();
-            relationRepository.pointDanglingAt(lexeme.getId(), language, lexeme.getLemma(), lexeme.getPos());
-        }
         writeAliases(entry);
         recordVerdict(entry, publication, now);
         recordVersion(entry, publication, now);
@@ -139,6 +133,7 @@ public class LexiconPublicationService {
     private void write(
             Lexeme lexeme, LexemeDocument document, EntryDocument entry, EntryPublication publication, Instant now) {
         boolean fresh = lexeme.getId() == null;
+        lexeme.setPublishedKey(document.id());
         lexeme.setLanguage(entry.language());
         lexeme.setHeadword(entry.headword());
         lexeme.setLemma(document.lemma());
@@ -181,9 +176,10 @@ public class LexiconPublicationService {
             link.setTargetPos(relation.pos());
             link.setEvidence(relation.why());
             link.setSenses(relation.senses());
-            link.setTarget(lexemeRepository
-                    .findByLanguageAndLemmaAndPosAndHomographNo(entry.language(), relation.lemma(), relation.pos(), 1)
-                    .orElse(null));
+            if (relation.target() != null) {
+                link.setTargetKey(relation.target().id());
+                link.setTargetHomograph(relation.target().homograph());
+            }
             lexeme.addRelation(link);
         }
         lexeme.addBuild(build(publication, now));

@@ -557,6 +557,53 @@ class LexiconPublicationFlowTest {
     }
 
     @Test
+    void aFamilyLinkFollowsItsSelectedHomographEvenWhenPublishedFirst() {
+        ObjectNode source = entry("program");
+        ObjectNode relation =
+                (ObjectNode) source.get("lexemes").get(1).get("relations").get(0);
+        ObjectNode target = entry("antenna");
+        ObjectNode other =
+                (ObjectNode) saidLikeAntenna("another").get("lexemes").get(0);
+        other.put("lemma", "antenna").put("homograph", 2);
+        ((ArrayNode) target.get("lexemes")).add(other);
+        relation.put("lemma", "antenna")
+                .putObject("target")
+                .put("id", other.get("id").asString())
+                .put("homograph", 2);
+
+        publishOne(publication(source, meta("program")));
+        assertThat(lookup("en", "program")
+                        .lexemes()
+                        .get(1)
+                        .relations()
+                        .getFirst()
+                        .lexemeId())
+                .isNull();
+        publishOne(publication(target, meta("antenna")));
+        UUID chosen = lookup("en", "antenna").lexemes().stream()
+                .filter(l -> l.homographNo() == 2)
+                .findFirst()
+                .orElseThrow()
+                .id();
+        assertThat(lookup("en", "program")
+                        .lexemes()
+                        .get(1)
+                        .relations()
+                        .getFirst()
+                        .lexemeId())
+                .isEqualTo(chosen);
+        relation.remove("target");
+        publishOne(publication(source, meta("program")));
+        assertThat(lookup("en", "program")
+                        .lexemes()
+                        .get(1)
+                        .relations()
+                        .getFirst()
+                        .lexemeId())
+                .isNull();
+    }
+
+    @Test
     void aLexemeTheEntryNoLongerListsIsDeletedAndAChangedTranscriptionIsProvisionalAgain() {
         publishOne(publication("program"));
         jdbc.update("update lexicon.pronunciation set status = 'verified'");

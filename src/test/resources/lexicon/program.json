@@ -282,6 +282,7 @@
     {
      "type": "derived_from",
      "lemma": "program",
+     "target": {"id": "ea91acc4-2c3f-5603-aafb-68548c3fb698", "homograph": 1},
      "pos": "NOUN"
     }
    ]
