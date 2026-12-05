@@ -89,6 +89,40 @@ public class WantedWordController {
         return new Recorded(wanted.failed(failure.id(), failure.reason()));
     }
 
+    @PostMapping("/defer")
+    public Recorded defer(
+            @RequestHeader("X-Almonium-Studio-Timestamp") long timestamp,
+            @RequestHeader("X-Almonium-Studio-Signature") String signed,
+            @RequestBody byte[] body) {
+        signature.verify(timestamp, signed, body);
+        Failure failure = read(body, Failure.class);
+        if (failure.id() == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "A failure names the word's id");
+        }
+        return new Recorded(wanted.defer(failure.id(), failure.reason()));
+    }
+
+    public enum WritingPhase {
+        GENERATING,
+        CHECKING,
+        PUBLISHING
+    }
+
+    public record Progress(UUID id, WritingPhase phase) {}
+
+    @PostMapping("/progress")
+    public Recorded progress(
+            @RequestHeader("X-Almonium-Studio-Timestamp") long timestamp,
+            @RequestHeader("X-Almonium-Studio-Signature") String signed,
+            @RequestBody byte[] body) {
+        signature.verify(timestamp, signed, body);
+        Progress progress = read(body, Progress.class);
+        if (progress.id() == null || progress.phase() == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Progress requires a claim and phase");
+        }
+        return new Recorded(wanted.progress(progress.id(), progress.phase().name()));
+    }
+
     private <T> T read(byte[] body, Class<T> shape) {
         try {
             return objectMapper.readValue(body, shape);

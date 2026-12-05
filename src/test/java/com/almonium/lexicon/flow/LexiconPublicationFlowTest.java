@@ -761,6 +761,7 @@ class LexiconPublicationFlowTest {
         questions.put("lookup", List.of("en", "antennae"));
         questions.put("explain", List.of("en", "antena"));
         questions.put("want", List.of("en", "antena"));
+        questions.put("awaitedSince", List.of("en", "antena", 0, "PREPARING"));
         questions.put("awaited", List.of("en", "antena", 0));
         questions.put("matchingLanguages", List.of("fr", "antenna"));
         questions.put("suggest", Arrays.asList("en", "ant", null, 5));

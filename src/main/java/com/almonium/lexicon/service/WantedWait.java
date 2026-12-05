@@ -4,6 +4,7 @@ import com.almonium.lexicon.dto.response.Wanted;
 import com.almonium.lexicon.model.enums.WantedState;
 import java.time.Duration;
 import java.util.concurrent.Semaphore;
+import java.util.concurrent.TimeUnit;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -45,21 +46,32 @@ public class WantedWait {
 
     /** How the request for {@code text}'s entry stands, waited on up to {@code atMost} while it is not settled. */
     public Wanted standing(String language, String text, Duration atMost) {
+        return standing(language, text, atMost, null);
+    }
+
+    public Wanted standing(String language, String text, Duration atMost, String phase) {
         long until = System.nanoTime() + shorter(atMost).toNanos();
-        long seen = signal.seen();
         Wanted wanted = words.standing(language, text);
-        if (!unsettled(wanted) || until - System.nanoTime() <= 0 || !held.tryAcquire()) {
-            return wanted;
-        }
+        if (phase != null
+                && !phase.equals(wanted.phase() == null ? wanted.state().name() : wanted.phase())) return wanted;
+        if (!unsettled(wanted) || until - System.nanoTime() <= 0 || !held.tryAcquire()) return wanted;
+        String word = wanted.word();
+        var latch = signal.subscribe(language, word);
         try {
-            while (unsettled(wanted)
-                    && until - System.nanoTime() > 0
-                    && !Thread.currentThread().isInterrupted()) {
-                seen = signal.after(seen, Duration.ofNanos(until - System.nanoTime()));
-                wanted = words.standing(language, text);
+            // Close the race between resolving the canonical headword and subscribing.
+            var previous = wanted;
+            wanted = words.standing(language, text);
+            if (unsettled(wanted)
+                    && previous.equals(wanted)
+                    && latch.await(Math.max(0, until - System.nanoTime()), TimeUnit.NANOSECONDS)) {
+                return words.standing(language, text);
             }
             return wanted;
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            return wanted;
         } finally {
+            signal.unsubscribe(language, word, latch);
             held.release();
         }
     }

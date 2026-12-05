@@ -62,6 +62,11 @@ public class StoredDictionary implements Dictionary {
     }
 
     @Override
+    public Wanted awaitedSince(String language, String text, int seconds, String phase) {
+        return wantedWait.standing(language, text, Duration.ofSeconds(Math.max(0, seconds)), phase);
+    }
+
+    @Override
     public List<String> matchingLanguages(String excludedLanguage, String text) {
         return lookupService.matchingLanguages(excludedLanguage, text);
     }

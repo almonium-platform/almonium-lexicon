@@ -1,4 +1,5 @@
 awaited(String, String, int): Wanted
+awaitedSince(String, String, int, String): Wanted
 definition(String, String): Optional<String>
 detail(String, String, String, UUID): Optional<WordDetail>
 explain(String, String): LexiconMiss
@@ -41,6 +42,6 @@ record SenseVersion(language: String, headword: String, version: int, writer: St
 record SenseView(id: UUID, key: UUID, position: int, definition: String, cefr: String, cefrSource: String, labels: Map<String, Object>, grammar: Map<String, Object>, frames: List<String>, patterns: List<Map<String, Object>>, collocations: List<String>, antonyms: List<Map<String, Object>>, spellings: List<String>, standardAlternative: String, regions: List<RegionScope>, glosses: Map<String, List<GlossView>>, examples: List<ExampleView>, cues: List<CueView>)
 record Standing(definition: String, zipf: BigDecimal, currentVersion: int)
 record Target(lexemeId: UUID, headword: String, entryVersion: int)
-record Wanted(word: String, state: WantedState)
+record Wanted(word: String, state: WantedState, phase: String)
 enum WantedState {QUEUED, LATER, WRITING, WRITTEN, FAILED, NOT_WANTED}
 record WordDetail(lemma: String, ipa: String, clipId: UUID, pos: String, definition: String, spellings: List<String>)

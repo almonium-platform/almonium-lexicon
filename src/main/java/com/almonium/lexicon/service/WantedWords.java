@@ -24,9 +24,6 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @Transactional
 public class WantedWords {
-    /** A word handed out this many times without an entry or a refusal coming back is given up. */
-    static final int ATTEMPTS = 3;
-
     private static final int FAILURE_LENGTH = 500;
 
     private final LexiconLookupService lookup;
@@ -56,11 +53,11 @@ public class WantedWords {
             return new Wanted(null, WantedState.NOT_WANTED);
         }
         String word = miss.word();
-        String state = store.ask(language, word, WordNormalizer.normalize(word), now);
-        if (WantedWordStore.WAITING.equals(state)) {
-            signal.changed();
+        var state = store.ask(language, word, WordNormalizer.normalize(word), now);
+        if (WantedWordStore.WAITING.equals(state.state()) && state.phase() == null) {
+            signal.workAvailable();
         }
-        return told(language, text, word, state, now);
+        return told(language, text, word, state);
     }
 
     /** How the request for {@code text}'s entry stands, asking for nothing: a word never asked for is not wanted. */
@@ -74,9 +71,8 @@ public class WantedWords {
             return new Wanted(null, WantedState.NOT_WANTED);
         }
         String word = miss.word();
-        Instant now = Instant.now();
         return store.state(language, WordNormalizer.normalize(word))
-                .map(state -> told(language, text, word, state, now))
+                .map(state -> told(language, text, word, state))
                 .orElseGet(() -> new Wanted(null, WantedState.NOT_WANTED));
     }
 
@@ -86,45 +82,59 @@ public class WantedWords {
      * is believed (a reader woken by another word's publication met exactly this, 5 December 2026). The
      * publication and the state are one transaction, so the second look sees the entry.
      */
-    private Wanted told(String language, String text, String word, String state, Instant now) {
-        return switch (state) {
-            case WantedWordStore.WRITING -> new Wanted(word, WantedState.WRITING);
+    private Wanted told(String language, String text, String word, WantedWordStore.Status state) {
+        return switch (state.state()) {
+            case WantedWordStore.WRITING -> new Wanted(word, WantedState.WRITING, state.phase());
             case WantedWordStore.FAILED -> new Wanted(word, WantedState.FAILED);
             case WantedWordStore.WRITTEN ->
                 lookup.lookup(language, text).isPresent()
                         ? new Wanted(text, WantedState.WRITTEN)
                         // Its entry is published and this spelling still finds none: there is nothing to wait for.
                         : new Wanted(word, WantedState.FAILED);
-            default -> new Wanted(word, WantedState.QUEUED);
+            default -> new Wanted(word, WantedState.QUEUED, state.phase() == null ? "QUEUED" : state.phase());
         };
     }
 
     /** Whether any word waits for a writer. */
     @Transactional(readOnly = true)
     public boolean anyWaiting() {
-        return store.anyWaiting();
+        return store.anyWaiting(Instant.now().minus(writingTime));
     }
 
     /** The oldest requests, for a writer that will publish their entries. */
     public List<Taken> take(int limit) {
         Instant now = Instant.now();
         Instant stale = now.minus(writingTime);
-        store.giveUpStale(stale, ATTEMPTS, now);
-        return store.take(limit, stale, now);
+        var taken = store.take(limit, stale, now);
+        taken.forEach(word -> signal.wordChanged(word.language(), word.word()));
+        return taken;
     }
 
     /** The writer could not write the word; false when it was not this writer's to refuse. */
     public boolean failed(UUID id, String reason) {
         String failure = reason == null || reason.isBlank() ? "no reason given" : reason.strip();
-        boolean recorded = store.failed(
-                id, failure.length() > FAILURE_LENGTH ? failure.substring(0, FAILURE_LENGTH) : failure, Instant.now());
-        signal.changed();
-        return recorded;
+        var recorded =
+                store.failed(id, failure.substring(0, Math.min(FAILURE_LENGTH, failure.length())), Instant.now());
+        recorded.ifPresent(word -> signal.wordChanged(word.language(), word.word()));
+        return recorded.isPresent();
+    }
+
+    public boolean defer(UUID id, String reason) {
+        String why = reason == null ? "" : reason;
+        var recorded = store.defer(id, why.substring(0, Math.min(FAILURE_LENGTH, why.length())));
+        recorded.ifPresent(word -> signal.wordChanged(word.language(), word.word()));
+        return recorded.isPresent();
+    }
+
+    public boolean progress(UUID id, String phase) {
+        var recorded = store.progress(id, phase);
+        recorded.ifPresent(word -> signal.wordChanged(word.language(), word.word()));
+        return recorded.isPresent();
     }
 
     /** An entry was published under this headword: whoever waited for it has it. */
     public void written(String language, String headword) {
         store.written(language, WordNormalizer.normalize(headword), Instant.now());
-        signal.changed();
+        signal.wordChanged(language, headword);
     }
 }

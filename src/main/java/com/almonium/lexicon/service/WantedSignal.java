@@ -1,6 +1,11 @@
 package com.almonium.lexicon.service;
 
 import java.time.Duration;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.CountDownLatch;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
@@ -20,17 +25,46 @@ public class WantedSignal {
         return changes;
     }
 
-    /** Wakes the waiters once the change can be read: after the transaction that makes it, or at once. */
-    public void changed() {
+    private record Key(String language, String word) {}
+
+    private final Map<Key, Set<CountDownLatch>> readers = new HashMap<>();
+
+    public synchronized CountDownLatch subscribe(String language, String word) {
+        var latch = new CountDownLatch(1);
+        readers.computeIfAbsent(new Key(language, WordNormalizer.normalize(word)), k -> new HashSet<>())
+                .add(latch);
+        return latch;
+    }
+
+    public synchronized void unsubscribe(String language, String word, CountDownLatch latch) {
+        var key = new Key(language, WordNormalizer.normalize(word));
+        var subscribers = readers.get(key);
+        if (subscribers != null && subscribers.remove(latch) && subscribers.isEmpty()) readers.remove(key);
+    }
+
+    public void wordChanged(String language, String word) {
+        afterCommit(() -> {
+            synchronized (this) {
+                var subscribers = readers.remove(new Key(language, WordNormalizer.normalize(word)));
+                if (subscribers != null) subscribers.forEach(CountDownLatch::countDown);
+            }
+        });
+    }
+
+    public void workAvailable() {
+        afterCommit(this::wake);
+    }
+
+    private void afterCommit(Runnable action) {
         if (TransactionSynchronizationManager.isSynchronizationActive()) {
             TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
                 @Override
                 public void afterCommit() {
-                    wake();
+                    action.run();
                 }
             });
         } else {
-            wake();
+            action.run();
         }
     }
 

@@ -40,6 +40,8 @@ public interface Dictionary {
      */
     Wanted awaited(String language, String text, int seconds);
 
+    Wanted awaitedSince(String language, String text, int seconds, String phase);
+
     List<String> matchingLanguages(String excludedLanguage, String text);
 
     List<LexiconSuggestion> suggest(String language, String prefix, String fluent, int limit);

@@ -35,7 +35,8 @@ implementation ran.)
   `POST /internal/lexicon/wanted/take`, writes and publishes the entry, and the
   publication closes the request; `POST /internal/lexicon/wanted/failed` says
   a word cannot be written. A word taken and not finished in
-  `WANTED_WRITING_TIME` (15 minutes) is handed out again, three times at most.
+  `WANTED_WRITING_TIME` (15 minutes) is handed out again with a fresh claim id. Only the current claim may refuse or defer a word.
+  A transient failure uses the signed /defer endpoint and retries after 15 seconds, doubling to 15 minutes. Readers are signalled by language and canonical headword.
   Nothing limits how many are written in a day: the daily allowance of 300
   was removed on 5 December 2026 at the owner's word, and `LATER` is no
   longer answered.

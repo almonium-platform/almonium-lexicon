@@ -88,13 +88,14 @@ class WantedWordFlowTest {
 
     @Test
     void aWordAskedForIsWrittenOnceAndItsPublicationClosesTheRequest() {
-        assertThat(dictionary.want("en", "Antennas")).isEqualTo(new Wanted("antenna", WantedState.QUEUED));
-        assertThat(dictionary.want("en", "antenna")).isEqualTo(new Wanted("antenna", WantedState.QUEUED));
+        assertThat(dictionary.want("en", "Antennas")).isEqualTo(new Wanted("antenna", WantedState.QUEUED, "QUEUED"));
+        assertThat(dictionary.want("en", "antenna")).isEqualTo(new Wanted("antenna", WantedState.QUEUED, "QUEUED"));
         assertThat(rows()).containsExactly("en antenna waiting asked 2");
 
         List<Taken> taken = take(5);
         assertThat(taken).extracting(Taken::language, Taken::word).containsExactly(tuple("en", "antenna"));
-        assertThat(dictionary.want("en", "antennas")).isEqualTo(new Wanted("antenna", WantedState.WRITING));
+        assertThat(dictionary.want("en", "antennas"))
+                .isEqualTo(new Wanted("antenna", WantedState.WRITING, "PREPARING"));
         assertThat(take(5)).isEmpty();
 
         publish("antenna");
@@ -118,27 +119,38 @@ class WantedWordFlowTest {
         dictionary.want("en", "doomscroll");
 
         assertThat(take(2)).extracting(Taken::word).containsExactly("antenna", "program");
-        assertThat(dictionary.want("en", "doomscroll")).isEqualTo(new Wanted("doomscroll", WantedState.QUEUED));
+        assertThat(dictionary.want("en", "doomscroll"))
+                .isEqualTo(new Wanted("doomscroll", WantedState.QUEUED, "QUEUED"));
         assertThat(take(5)).extracting(Taken::word).containsExactly("doomscroll");
     }
 
     @Test
-    void aWordWhoseWriterNeverCameBackIsHandedOutAgainAndThenGivenUp() {
+    void anExpiredClaimIsRetriedAndOnlyItsCurrentWriterMayDeferOrRefuse() {
         dictionary.want("en", "antenna");
-        UUID id = take(1).getFirst().id();
+        UUID first = take(1).getFirst().id();
+        longAgo();
+        UUID second = take(1).getFirst().id();
+        assertThat(second).isNotEqualTo(first);
+        assertThat(failed(first, "late refusal")).isFalse();
+        assertThat(words.defer(first, "late timeout")).isFalse();
+        assertThat(words.progress(first, "PUBLISHING")).isFalse();
+        assertThat(words.progress(second, "GENERATING")).isTrue();
+        assertThat(dictionary.awaitedSince("en", "antennas", 20, "PREPARING").phase())
+                .isEqualTo("GENERATING");
+        assertThat(dictionary.awaited("en", "antennas", 0).phase()).isEqualTo("GENERATING");
+        assertThat(words.progress(second, "PUBLISHING")).isTrue();
+        assertThat(words.progress(second, "CHECKING")).isFalse();
+        assertThat(words.defer(second, "plan paused")).isTrue();
         assertThat(take(1)).isEmpty();
-
+        assertThat(dictionary.want("en", "antenna").state()).isEqualTo(WantedState.QUEUED);
+        jdbc.update("update lexicon.wanted_word set retry_at = now(), attempts = 5");
+        assertThat(take(1)).hasSize(1);
         longAgo();
-        assertThat(take(1)).extracting(Taken::id).containsExactly(id);
-        longAgo();
-        assertThat(take(1)).extracting(Taken::id).containsExactly(id);
-        longAgo();
-
-        assertThat(take(1)).isEmpty();
-        assertThat(dictionary.want("en", "antenna")).isEqualTo(new Wanted("antenna", WantedState.FAILED));
-        assertThat(jdbc.queryForObject("select failure from lexicon.wanted_word", String.class))
-                .isEqualTo("taken 3 times and never finished");
+        assertThat(take(1)).hasSize(1);
     }
+
+    @Autowired
+    com.almonium.lexicon.service.WantedWords words;
 
     @Test
     void theWriterSaysWhenItCouldNotWriteAWord() {
@@ -195,6 +207,26 @@ class WantedWordFlowTest {
                 .isBetween(Duration.ofMillis(900), Duration.ofSeconds(5));
     }
 
+    @Autowired
+    com.almonium.lexicon.service.WantedSignal signal;
+
+    @Test
+    void aPublicationOnlySignalsReadersOfItsLanguageAndCanonicalWord() {
+        var same = signal.subscribe("en", "Antenna");
+        var other = signal.subscribe("en", "program");
+        var otherLanguage = signal.subscribe("it", "antenna");
+        try {
+            publish("antenna");
+            assertThat(same.getCount()).isZero();
+            assertThat(other.getCount()).isOne();
+            assertThat(otherLanguage.getCount()).isOne();
+        } finally {
+            signal.unsubscribe("en", "antenna", same);
+            signal.unsubscribe("en", "program", other);
+            signal.unsubscribe("it", "antenna", otherLanguage);
+        }
+    }
+
     @Test
     void aReaderThatWaitsIsToldTheMomentTheEntryIsPublished() throws Exception {
         dictionary.want("en", "antennas");
@@ -241,7 +273,8 @@ class WantedWordFlowTest {
 
         dictionary.want("en", "program");
 
-        assertThat(dictionary.awaited("en", "program", 0)).isEqualTo(new Wanted("program", WantedState.QUEUED));
+        assertThat(dictionary.awaited("en", "program", 0))
+                .isEqualTo(new Wanted("program", WantedState.QUEUED, "QUEUED"));
         assertThat(rows()).containsExactly("en program waiting asked 1");
     }
 

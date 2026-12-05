@@ -19,3 +19,9 @@ databaseChangeLog:
             relativeToChangelogFile: true
             splitStatements: true
             stripComments: true
+  - changeSet:
+      id: 20261205-wanted-retry
+      author: almonium
+      changes:
+        - sql:
+            sql: ALTER TABLE lexicon.wanted_word ADD COLUMN retry_at timestamptz, ADD COLUMN phase varchar(16)
