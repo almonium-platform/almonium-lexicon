@@ -96,6 +96,11 @@ class LexiconMissFlowTest {
         assertThat(dictionary.suggest("en", "antenná", null, 6))
                 .extracting(LexiconSuggestion::availability)
                 .containsExactly("SERVED_BY_LEXICON");
+        index("en", "build-1", true, row("antennae", null, "F", List.of("antenna"), "form"));
+        replaceSuggestions("en", "[[\"antennae\",\"antennae\",2.1,false]]");
+        assertThat(dictionary.suggest("en", "antennae", null, 6))
+                .extracting(LexiconSuggestion::availability)
+                .containsExactly("SERVED_BY_LEXICON");
         replaceSuggestions("en", "[]");
         assertThat(dictionary.suggest("en", "ant", null, 6))
                 .extracting(LexiconSuggestion::headword)

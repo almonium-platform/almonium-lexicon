@@ -39,3 +39,12 @@ databaseChangeLog:
                 approved boolean NOT NULL,
                 PRIMARY KEY (language, normalized)
               );
+  - changeSet:
+      id: 20261205-suggestion-prefixes
+      author: almonium
+      changes:
+        - sql:
+            sql: |
+              CREATE INDEX ix_lexeme_headword_prefix ON lexicon.lexeme (language, lower(headword) text_pattern_ops);
+              CREATE INDEX ix_lexeme_form_prefix ON lexicon.lexeme_form (language, normalized_form varchar_pattern_ops);
+              CREATE INDEX ix_entry_alias_prefix ON lexicon.entry_alias (language, normalized_alias varchar_pattern_ops);

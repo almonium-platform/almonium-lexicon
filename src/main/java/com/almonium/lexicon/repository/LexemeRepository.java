@@ -12,8 +12,6 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 public interface LexemeRepository extends JpaRepository<Lexeme, UUID> {
-    boolean existsByLanguage(String language);
-
     List<Lexeme> findByLanguageAndHeadword(String language, String headword);
 
     Optional<Lexeme> findByLanguageAndLemmaAndPosAndHomographNo(
@@ -184,8 +182,7 @@ public interface LexemeRepository extends JpaRepository<Lexeme, UUID> {
                 from matches m
                 order by lower(m.headword), m.exact_match desc, m.via_form,
                          (select count(*) from lexicon.sense s where s.lexeme_id = m.id) desc
-            )
-            , candidates as (
+            ), candidates as (
                 select b.headword, b.id, b.pos, b.grammar ->> 'gender' as gender, b.zipf,
                        'SERVED_BY_LEXICON' as availability, b.via_form as tier, b.exact_match
                 from best b
@@ -200,15 +197,36 @@ public interface LexemeRepository extends JpaRepository<Lexeme, UUID> {
                                   where f.language = s.language and f.normalized_form = s.normalized)
                   and not exists (select 1 from lexicon.entry_alias a
                                   where a.language = s.language and a.normalized_alias = s.normalized)
+            ), shortlist as materialized (
+                select c.*, lower(c.headword) as normalized, lexicon.fold(c.headword) as folded
+                from candidates c
+                order by c.exact_match desc, c.tier, c.zipf desc nulls last, length(c.headword), c.headword
+                limit :limit
             )
             select c.headword as headword, c.pos as pos, c.gender as gender, c.zipf as zipf,
-                   c.availability as availability,
+                   case when c.id is not null
+                       or exists (select 1 from lexicon.lexeme l where l.language = :language
+                                  and (lexicon.fold(l.headword) = c.folded or lexicon.fold(l.lemma) = c.folded))
+                       or exists (select 1 from lexicon.lexeme_form f where f.language = :language
+                                  and lexicon.fold(f.normalized_form) = c.folded)
+                       or exists (select 1 from lexicon.entry_alias a join lexicon.lexeme l
+                                  on l.language = a.language and l.headword = a.headword
+                                  where a.language = :language and lexicon.fold(a.normalized_alias) = c.folded)
+                       or exists (
+                           select 1 from (
+                               select sp.lemmas from lexicon.spelling sp where sp.language = :language and
+                                 (sp.spelling in (c.normalized, c.folded) or
+                                  (lexicon.fold(sp.spelling) = c.folded and lexicon.fold(sp.spelling) <> sp.spelling))
+                               order by (sp.spelling = c.normalized) desc, sp.unfit nulls first, sp.spelling limit 8
+                           ) spellings cross join lateral jsonb_array_elements_text(spellings.lemmas) target(word)
+                           join lexicon.lexeme l on l.language = :language and
+                               (lower(l.lemma) = lower(target.word) or lower(l.headword) = lower(target.word)))
+                       then 'SERVED_BY_LEXICON' else c.availability end as availability,
                    (select g.gloss from lexicon.sense s join lexicon.sense_gloss g on g.sense_id = s.id
                     where s.lexeme_id = c.id and g.fluent_language = :fluent
                     order by s.position, g.rank limit 1) as gloss
-            from candidates c
+            from shortlist c
             order by c.exact_match desc, c.tier, c.zipf desc nulls last, length(c.headword), c.headword
-            limit :limit
             """)
     List<SuggestionRow> suggest(
             @Param("language") String language,
