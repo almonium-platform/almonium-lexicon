@@ -57,6 +57,16 @@ public class StoredDictionary implements Dictionary {
     }
 
     @Override
+    public Wanted requestEntry(String language, String text) {
+        return wantedWords.requestEntry(language, text);
+    }
+
+    @Override
+    public boolean recognizes(String language, String text) {
+        return lookupService.recognizes(language, text);
+    }
+
+    @Override
     public Wanted awaited(String language, String text, int seconds) {
         return wantedWait.standing(language, text, Duration.ofSeconds(Math.max(0, seconds)));
     }

@@ -33,6 +33,12 @@ public interface Dictionary {
      */
     Wanted want(String language, String text);
 
+    /** Explicit member request; the backend checks entitlement before making this call. */
+    Wanted requestEntry(String language, String text);
+
+    /** Exact indexed spelling or a spelling served by a published entry. Read-only. */
+    boolean recognizes(String language, String text);
+
     /**
      * How the request for the entry {@code text} lacks stands, asking for nothing: a word no reader asked for is
      * not wanted. While the word is in line or being written the answer is held for up to {@code seconds} and

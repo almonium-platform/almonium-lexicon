@@ -765,6 +765,8 @@ class LexiconPublicationFlowTest {
         Map<String, List<Object>> questions = new LinkedHashMap<>();
         questions.put("lookup", List.of("en", "antennae"));
         questions.put("explain", List.of("en", "antena"));
+        questions.put("recognizes", List.of("en", "antennae"));
+        questions.put("requestEntry", List.of("en", "antena"));
         questions.put("want", List.of("en", "antena"));
         questions.put("awaitedSince", List.of("en", "antena", 0, "PREPARING"));
         questions.put("awaited", List.of("en", "antena", 0));
@@ -797,6 +799,8 @@ class LexiconPublicationFlowTest {
                         .path("headword")
                         .asString())
                 .isEqualTo("antenna");
+        assertThat(answers.get("recognizes").asBoolean()).isTrue();
+        assertThat(answers.get("requestEntry").path("state").asString()).isEqualTo("NOT_WANTED");
         assertThat(answers.get("want").path("state").asString()).isEqualTo("NOT_WANTED");
         assertThat(answers.get("awaited").path("state").asString()).isEqualTo("NOT_WANTED");
         assertThat(answers.get("matchingLanguages")).hasSize(1);

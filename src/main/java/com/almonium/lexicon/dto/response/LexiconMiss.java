@@ -9,4 +9,14 @@ import java.util.List;
  * are entries the dictionary does have that are spelled nearly alike, the likeliest first; they are offered and
  * never applied.
  */
-public record LexiconMiss(LexiconMissKind kind, String word, List<LexiconSuggestion> suggestions) {}
+public record LexiconMiss(
+        LexiconMissKind kind, String word, List<LexiconSuggestion> suggestions, Generation generation) {
+    public enum Generation {
+        APPROVED,
+        ON_DEMAND
+    }
+
+    public LexiconMiss(LexiconMissKind kind, String word, List<LexiconSuggestion> suggestions) {
+        this(kind, word, suggestions, null);
+    }
+}

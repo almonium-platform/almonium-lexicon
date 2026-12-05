@@ -8,6 +8,8 @@ lemmas(): List<LemmaCount>
 lookup(String, String): Optional<LexiconEntryResponse>
 matchingLanguages(String, String): List<String>
 readings(String, String): List<Reading>
+recognizes(String, String): boolean
+requestEntry(String, String): Wanted
 sample(String, String, int): List<HigherLowerWord>
 senseTarget(String, UUID): Optional<Target>
 senseVersions(UUID): List<SenseVersion>
@@ -23,13 +25,14 @@ record Draft(revision: String, senses: List<DraftSense>)
 record DraftSense(definition: String, example: String)
 record ExampleView(text: String, origin: String, translation: Map<String, String>)
 record FormView(id: UUID, form: String, features: Map<String, Object>, varieties: List<String>, senseKeys: List<UUID>, reading: String, notation: String, note: String)
+enum Generation {APPROVED, ON_DEMAND}
 record GlossView(text: String, exact: Boolean, collidesWith: String)
 record HigherLowerWord(headword: String, gloss: String, perMillion: double, rank: int)
 record HomophoneView(lemma: String, pos: String, varieties: List<String>)
 record LemmaCount(language: String, lemmas: long)
 record LexemeView(id: UUID, headword: String, lemma: String, pos: String, homographNo: int, kind: String, grammar: Map<String, Object>, spellings: List<Map<String, Object>>, components: List<Map<String, Object>>, separable: Boolean, zipf: Double, status: String, matchedForm: FormView, forms: List<FormView>, pronunciations: List<PronunciationView>, senses: List<SenseView>, relations: List<RelationView>, homophones: List<HomophoneView>, parts: List<PartView>, capabilities: Capabilities, provenance: Provenance)
 record LexiconEntryResponse(language: String, text: String, lexemes: List<LexemeView>)
-record LexiconMiss(kind: LexiconMissKind, word: String, suggestions: List<LexiconSuggestion>)
+record LexiconMiss(kind: LexiconMissKind, word: String, suggestions: List<LexiconSuggestion>, generation: Generation)
 enum LexiconMissKind {NOT_WRITTEN, NAME, SHORTENED_OR_MISSPELLED, FRAGMENT, UNKNOWN}
 record LexiconSuggestion(headword: String, pos: String, gender: String, gloss: String, zipf: Double, availability: String)
 record PartView(text: String, gloss: String, role: String)

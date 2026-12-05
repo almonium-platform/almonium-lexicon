@@ -5,6 +5,7 @@ import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
+import java.util.Optional;
 import java.util.zip.GZIPInputStream;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -15,6 +16,19 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class SuggestionIndexStore {
     private final JdbcTemplate jdbc;
+
+    public record Candidate(String headword, boolean approved) {}
+
+    public Optional<Candidate> exact(String language, String normalized) {
+        return jdbc
+                .query(
+                        "select headword, approved from lexicon.suggestion_word where language = ? and normalized = ?",
+                        (row, i) -> new Candidate(row.getString(1), row.getBoolean(2)),
+                        language,
+                        normalized)
+                .stream()
+                .findFirst();
+    }
 
     /** A gzip snapshot starts with its language, then one JSON array of rows per line.
      * Readers see the previous complete language until the replacement commits. */

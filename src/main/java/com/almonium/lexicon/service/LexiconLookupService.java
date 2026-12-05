@@ -15,6 +15,7 @@ import com.almonium.lexicon.repository.LexemeRepository;
 import com.almonium.lexicon.repository.SpellingStore;
 import com.almonium.lexicon.repository.SpellingStore.Near;
 import com.almonium.lexicon.repository.SpellingStore.Spelling;
+import com.almonium.lexicon.repository.SuggestionIndexStore;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
@@ -49,6 +50,7 @@ public class LexiconLookupService {
     /** From this length on a word may be two edits from what was meant, below it one. */
     private static final int TWO_EDITS_FROM = 6;
 
+    private static final Set<String> WRITER_LANGUAGES = Set.of("de", "en", "es", "fr", "it", "pt");
     private static final int SUGGESTIONS = 3;
     private static final Set<String> WRITABLE_AS_IT_IS = Set.of("marginal", "alternative");
 
@@ -56,7 +58,14 @@ public class LexiconLookupService {
     private final LexemeFormRepository formRepository;
     private final AudioClipRepository clipRepository;
     private final SpellingStore spellingStore;
+    private final SuggestionIndexStore suggestionIndex;
+
     private final LexiconEntryMapper mapper;
+
+    public boolean recognizes(String language, String text) {
+        return suggestionIndex.exact(language, WordNormalizer.normalize(text)).isPresent()
+                || lookup(language, text).isPresent();
+    }
 
     public Optional<LexiconEntryResponse> lookup(String language, String text) {
         String normalized = WordNormalizer.normalize(text);
@@ -105,6 +114,24 @@ public class LexiconLookupService {
      */
     public LexiconMiss explain(String language, String text) {
         String normalized = WordNormalizer.normalize(text);
+        var candidate = suggestionIndex.exact(language, normalized);
+        if (candidate.isPresent() && candidate.get().approved()) {
+            return new LexiconMiss(
+                    LexiconMissKind.NOT_WRITTEN,
+                    candidate.get().headword(),
+                    List.of(),
+                    LexiconMiss.Generation.APPROVED);
+        }
+        LexiconMiss miss = explainSpelling(language, normalized);
+        if (candidate.isPresent()
+                && miss.kind() == LexiconMissKind.NOT_WRITTEN
+                && WRITER_LANGUAGES.contains(language)) {
+            return new LexiconMiss(miss.kind(), miss.word(), miss.suggestions(), LexiconMiss.Generation.ON_DEMAND);
+        }
+        return miss;
+    }
+
+    private LexiconMiss explainSpelling(String language, String normalized) {
         Optional<Spelling> found =
                 spellingStore.find(language, normalized).stream().findFirst();
         if (found.isEmpty()) {

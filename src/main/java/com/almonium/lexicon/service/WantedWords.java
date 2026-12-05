@@ -44,12 +44,21 @@ public class WantedWords {
 
     /** Asks for the entry {@code text} lacks to be written and says how the request stands. */
     public Wanted want(String language, String text) {
+        return request(language, text, false);
+    }
+
+    public Wanted requestEntry(String language, String text) {
+        return request(language, text, true);
+    }
+
+    private Wanted request(String language, String text, boolean explicit) {
         Instant now = Instant.now();
         if (lookup.lookup(language, text).isPresent()) {
             return new Wanted(text, WantedState.WRITTEN);
         }
         LexiconMiss miss = lookup.explain(language, text);
-        if (miss.kind() != LexiconMissKind.NOT_WRITTEN || miss.word() == null) {
+        if (miss.generation() != LexiconMiss.Generation.APPROVED
+                && !(explicit && miss.generation() == LexiconMiss.Generation.ON_DEMAND)) {
             return new Wanted(null, WantedState.NOT_WANTED);
         }
         String word = miss.word();

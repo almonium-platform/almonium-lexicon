@@ -78,6 +78,13 @@ class WantedWordFlowTest {
         jdbc.update("delete from lexicon.entry_alias");
         jdbc.update("delete from lexicon.spelling");
         jdbc.update("delete from lexicon.wanted_word");
+        jdbc.update("delete from lexicon.suggestion_word");
+        jdbc.update("""
+                insert into lexicon.suggestion_word(language, normalized, headword, approved)
+                values ('en','antenna','antenna',true), ('en','program','program',true),
+                       ('en','doomscroll','doomscroll',true), ('en','antennas','antennas',false),
+                       ('en','look up','look up',true)
+                """);
         index(
                 row("antenna", "antenna", "L", List.of(), null),
                 row("antennas", null, "F", List.of("antenna"), "form"),
@@ -88,15 +95,25 @@ class WantedWordFlowTest {
     }
 
     @Test
+    void onlyApprovedEntriesQueueAutomaticallyAndExplicitRequestsNeedIndexedWritableInput() {
+        assertThat(dictionary.want("en", "antennas").state()).isEqualTo(WantedState.NOT_WANTED);
+        assertThat(dictionary.requestEntry("en", "qqqzz").state()).isEqualTo(WantedState.NOT_WANTED);
+        assertThat(rows()).isEmpty();
+        assertThat(dictionary.requestEntry("en", "antennas").word()).isEqualTo("antenna");
+        assertThat(dictionary.recognizes("en", "Look Up")).isTrue();
+        assertThat(dictionary.recognizes("en", "look u")).isFalse();
+        assertThat(dictionary.want("en", "LOOK UP").word()).isEqualTo("look up");
+    }
+
+    @Test
     void aWordAskedForIsWrittenOnceAndItsPublicationClosesTheRequest() {
-        assertThat(dictionary.want("en", "Antennas")).isEqualTo(new Wanted("antenna", WantedState.QUEUED, "QUEUED"));
+        assertThat(dictionary.want("en", "Antenna")).isEqualTo(new Wanted("antenna", WantedState.QUEUED, "QUEUED"));
         assertThat(dictionary.want("en", "antenna")).isEqualTo(new Wanted("antenna", WantedState.QUEUED, "QUEUED"));
         assertThat(rows()).containsExactly("en antenna waiting asked 2");
 
         List<Taken> taken = take(5);
         assertThat(taken).extracting(Taken::language, Taken::word).containsExactly(tuple("en", "antenna"));
-        assertThat(dictionary.want("en", "antennas"))
-                .isEqualTo(new Wanted("antenna", WantedState.WRITING, "PREPARING"));
+        assertThat(dictionary.want("en", "antenna")).isEqualTo(new Wanted("antenna", WantedState.WRITING, "PREPARING"));
         assertThat(take(5)).isEmpty();
 
         publish("antenna");
@@ -107,7 +124,7 @@ class WantedWordFlowTest {
 
     @Test
     void aDraftWakesReadersAndItsClaimCannotChangeOrKeepItAfterPublication() throws Exception {
-        dictionary.want("en", "antennas");
+        dictionary.want("en", "antenna");
         UUID claim = take(1).getFirst().id();
         var first = new Wanted.DraftSense("A first definition.", "The first example.");
         var second = new Wanted.DraftSense("A second definition.", "The second example.");
@@ -200,7 +217,7 @@ class WantedWordFlowTest {
         Thread.sleep(300);
         assertThat(waiting).isNotDone();
 
-        dictionary.want("en", "antennas");
+        dictionary.want("en", "antenna");
 
         assertThat(waiting.get(5, TimeUnit.SECONDS)).isTrue();
         assertThat(rows()).containsExactly("en antenna waiting asked 1");
@@ -212,7 +229,7 @@ class WantedWordFlowTest {
         CompletableFuture<Boolean> gone = CompletableFuture.supplyAsync(() -> waitForOne(20));
         Thread.sleep(300);
 
-        dictionary.want("en", "antennas");
+        dictionary.want("en", "antenna");
         gone.get(5, TimeUnit.SECONDS);
 
         assertThat(take(1)).extracting(Taken::word).containsExactly("antenna");
@@ -220,7 +237,7 @@ class WantedWordFlowTest {
 
     @Test
     void aWriterIsNotKeptWaitingWhileAWordWaits() {
-        dictionary.want("en", "antennas");
+        dictionary.want("en", "antenna");
         long began = System.nanoTime();
 
         assertThat(waitForOne(20)).isTrue();
@@ -260,7 +277,7 @@ class WantedWordFlowTest {
 
     @Test
     void aReaderThatWaitsIsToldTheMomentTheEntryIsPublished() throws Exception {
-        dictionary.want("en", "antennas");
+        dictionary.want("en", "antenna");
         take(1);
         CompletableFuture<Wanted> waiting =
                 CompletableFuture.supplyAsync(() -> dictionary.awaited("en", "antennas", 20));
