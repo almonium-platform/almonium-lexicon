@@ -285,6 +285,7 @@ class LexiconPublicationFlowTest {
                 .put("ipa", "/æn.ˈtɛn.ə/")
                 .put("reading", "anténna")
                 .put("notation", "stress")
+                .put("context", "in careful speech")
                 .put("note", "older");
         lexeme.putArray("relations")
                 .addObject()
@@ -311,6 +312,10 @@ class LexiconPublicationFlowTest {
         assertThat(read.standardAlternative()).isEqualTo("aerial");
         assertThat(read.antonyms()).containsExactly(Map.of("lemma", "receiver", "pos", "NOUN"));
         assertThat(noun.relations().getFirst().senses()).containsExactly(2);
+        assertThat(noun.pronunciations())
+                .filteredOn(p -> p.rank() == 2)
+                .extracting(PronunciationView::context)
+                .containsExactly("in careful speech");
         assertThat(noun.pronunciations().stream()
                         .filter(pronunciation -> pronunciation.formId() == null)
                         .map(pronunciation -> pronunciation.variety() + " " + pronunciation.rank() + " "

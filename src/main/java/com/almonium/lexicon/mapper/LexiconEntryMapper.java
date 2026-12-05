@@ -127,6 +127,7 @@ public class LexiconEntryMapper {
                 pronunciation.getAccent(),
                 pronunciation.getSpelling(),
                 pronunciation.getNote(),
+                pronunciation.getContext(),
                 pronunciation.getStatus().label(),
                 clips.stream().sorted(VERIFIED_FIRST).map(this::toView).toList());
     }

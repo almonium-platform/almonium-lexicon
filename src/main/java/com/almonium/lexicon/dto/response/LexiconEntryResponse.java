@@ -73,6 +73,7 @@ public record LexiconEntryResponse(String language, String text, List<LexemeView
             Integer accent,
             String spelling,
             String note,
+            String context,
             String status,
             List<ClipView> clips) {}
 

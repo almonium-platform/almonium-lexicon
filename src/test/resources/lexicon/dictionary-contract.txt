@@ -31,7 +31,7 @@ record LexiconMiss(kind: LexiconMissKind, word: String, suggestions: List<Lexico
 enum LexiconMissKind {NOT_WRITTEN, NAME, SHORTENED_OR_MISSPELLED, FRAGMENT, UNKNOWN}
 record LexiconSuggestion(headword: String, pos: String, gender: String, gloss: String, zipf: Double, availability: String)
 record PartView(text: String, gloss: String, role: String)
-record PronunciationView(id: UUID, formId: UUID, variety: String, rank: int, phonemic: String, reading: String, notation: String, accent: Integer, spelling: String, note: String, status: String, clips: List<ClipView>)
+record PronunciationView(id: UUID, formId: UUID, variety: String, rank: int, phonemic: String, reading: String, notation: String, accent: Integer, spelling: String, note: String, context: String, status: String, clips: List<ClipView>)
 record Provenance(writer: String, model: String, promptVersion: String, registerVersion: String, schemaVersion: String, entryVersion: int, builtAt: Instant)
 record Reading(lemma: String, ipa: String, zipf: double)
 record RegionScope(variety: String, extent: String)

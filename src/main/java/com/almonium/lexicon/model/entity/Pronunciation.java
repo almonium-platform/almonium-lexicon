@@ -53,6 +53,8 @@ public class Pronunciation {
 
     String note;
 
+    String context;
+
     /** The word as read, in {@code notation}: kana, pinyin, the spelling with its stress marked (рука́). */
     String reading;
 
