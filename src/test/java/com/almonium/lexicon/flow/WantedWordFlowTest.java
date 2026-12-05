@@ -2,6 +2,7 @@ package com.almonium.lexicon.flow;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.doReturn;
 
 import com.almonium.lexicon.ask.Dictionary;
 import com.almonium.lexicon.config.PostgresContainer;
@@ -11,12 +12,14 @@ import com.almonium.lexicon.controller.internal.WantedWordController;
 import com.almonium.lexicon.dto.response.Wanted;
 import com.almonium.lexicon.model.enums.WantedState;
 import com.almonium.lexicon.repository.WantedWordStore.Taken;
+import com.almonium.lexicon.service.LexiconLookupService;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
@@ -30,6 +33,7 @@ import org.springframework.boot.testcontainers.context.ImportTestcontainers;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.web.server.ResponseStatusException;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ArrayNode;
@@ -56,6 +60,9 @@ class WantedWordFlowTest {
 
     @Autowired
     Dictionary dictionary;
+
+    @MockitoSpyBean
+    LexiconLookupService lookups;
 
     @Autowired
     ObjectMapper objectMapper;
@@ -197,6 +204,17 @@ class WantedWordFlowTest {
         failed(taken.id(), "the writers' gate stops it");
 
         assertThat(waiting.get(5, TimeUnit.SECONDS)).isEqualTo(new Wanted("doomscroll", WantedState.FAILED));
+    }
+
+    @Test
+    void anEntryPublishedBetweenTheTwoLooksIsNotTakenForOneThatCouldNotBeWritten() {
+        dictionary.want("en", "antenna");
+        take(1);
+        publish("antenna");
+        // the reader's request looked for the entry a moment before the publication, and read the state after it
+        doReturn(Optional.empty()).doCallRealMethod().when(lookups).lookup("en", "antenna");
+
+        assertThat(dictionary.awaited("en", "antenna", 0)).isEqualTo(new Wanted("antenna", WantedState.WRITTEN));
     }
 
     @Test

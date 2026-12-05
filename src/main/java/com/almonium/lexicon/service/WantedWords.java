@@ -64,7 +64,7 @@ public class WantedWords {
         if (WantedWordStore.WAITING.equals(state)) {
             signal.changed();
         }
-        return new Wanted(word, told(state, now));
+        return told(language, text, word, state, now);
     }
 
     /** How the request for {@code text}'s entry stands, asking for nothing: a word never asked for is not wanted. */
@@ -80,17 +80,26 @@ public class WantedWords {
         String word = miss.word();
         Instant now = Instant.now();
         return store.state(language, WordNormalizer.normalize(word))
-                .map(state -> new Wanted(word, told(state, now)))
+                .map(state -> told(language, text, word, state, now))
                 .orElseGet(() -> new Wanted(null, WantedState.NOT_WANTED));
     }
 
-    private WantedState told(String state, Instant now) {
+    /**
+     * What a reader is told of a request in this state. The entry was looked for before the state was read, so a
+     * word published between the two reads as written with no entry found: it is looked for once more before that
+     * is believed (a reader woken by another word's publication met exactly this, 5 December 2026). The
+     * publication and the state are one transaction, so the second look sees the entry.
+     */
+    private Wanted told(String language, String text, String word, String state, Instant now) {
         return switch (state) {
-            case WantedWordStore.WRITING -> WantedState.WRITING;
-            case WantedWordStore.FAILED -> WantedState.FAILED;
-            // Its entry is published and this spelling still finds none: there is nothing more to wait for.
-            case WantedWordStore.WRITTEN -> WantedState.FAILED;
-            default -> leftToday(now) > 0 ? WantedState.QUEUED : WantedState.LATER;
+            case WantedWordStore.WRITING -> new Wanted(word, WantedState.WRITING);
+            case WantedWordStore.FAILED -> new Wanted(word, WantedState.FAILED);
+            case WantedWordStore.WRITTEN ->
+                lookup.lookup(language, text).isPresent()
+                        ? new Wanted(text, WantedState.WRITTEN)
+                        // Its entry is published and this spelling still finds none: there is nothing to wait for.
+                        : new Wanted(word, WantedState.FAILED);
+            default -> new Wanted(word, leftToday(now) > 0 ? WantedState.QUEUED : WantedState.LATER);
         };
     }
 
