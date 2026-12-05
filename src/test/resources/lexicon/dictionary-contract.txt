@@ -29,7 +29,7 @@ record LexemeView(id: UUID, headword: String, lemma: String, pos: String, homogr
 record LexiconEntryResponse(language: String, text: String, lexemes: List<LexemeView>)
 record LexiconMiss(kind: LexiconMissKind, word: String, suggestions: List<LexiconSuggestion>)
 enum LexiconMissKind {NOT_WRITTEN, NAME, SHORTENED_OR_MISSPELLED, FRAGMENT, UNKNOWN}
-record LexiconSuggestion(headword: String, pos: String, gender: String, gloss: String, zipf: Double)
+record LexiconSuggestion(headword: String, pos: String, gender: String, gloss: String, zipf: Double, availability: String)
 record PartView(text: String, gloss: String, role: String)
 record PronunciationView(id: UUID, formId: UUID, variety: String, rank: int, phonemic: String, reading: String, notation: String, accent: Integer, spelling: String, note: String, status: String, clips: List<ClipView>)
 record Provenance(writer: String, model: String, promptVersion: String, registerVersion: String, schemaVersion: String, entryVersion: int, builtAt: Instant)

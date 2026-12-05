@@ -25,3 +25,17 @@ databaseChangeLog:
       changes:
         - sql:
             sql: ALTER TABLE lexicon.wanted_word ADD COLUMN retry_at timestamptz, ADD COLUMN phase varchar(16)
+  - changeSet:
+      id: 20261205-suggestion-index
+      author: almonium
+      changes:
+        - sql:
+            sql: |
+              CREATE TABLE lexicon.suggestion_word (
+                language varchar(3) NOT NULL,
+                normalized text COLLATE "C" NOT NULL,
+                headword varchar(200) NOT NULL,
+                zipf numeric(4,2),
+                approved boolean NOT NULL,
+                PRIMARY KEY (language, normalized)
+              );

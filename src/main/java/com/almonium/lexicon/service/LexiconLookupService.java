@@ -59,6 +59,15 @@ public class LexiconLookupService {
     private final LexiconEntryMapper mapper;
 
     public Optional<LexiconEntryResponse> lookup(String language, String text) {
+        var matches = matchingLexemes(language, text);
+        if (matches.isEmpty()) {
+            return Optional.empty();
+        }
+        return Optional.of(
+                mapper.toResponse(language, text, matches, clipsOf(matches.keySet()), homophonesOf(matches)));
+    }
+
+    private Map<Lexeme, LexemeForm> matchingLexemes(String language, String text) {
         String normalized = WordNormalizer.normalize(text);
         Map<Lexeme, LexemeForm> matches = new LinkedHashMap<>();
         for (Lexeme lexeme : lexemeRepository.findByLanguageAndNormalizedWord(language, normalized)) {
@@ -91,11 +100,7 @@ public class LexiconLookupService {
                 }
             }
         }
-        if (matches.isEmpty()) {
-            return Optional.empty();
-        }
-        return Optional.of(
-                mapper.toResponse(language, text, matches, clipsOf(matches.keySet()), homophonesOf(matches)));
+        return matches;
     }
 
     /**
@@ -224,13 +229,22 @@ public class LexiconLookupService {
     /** Up to {@code limit} headwords beginning with {@code prefix}, glossed in {@code fluent} where the entry can. */
     public List<LexiconSuggestion> suggest(String language, String prefix, String fluent, int limit) {
         String escaped = WordNormalizer.normalize(prefix).replaceAll("([\\\\%_])", "\\\\$1");
-        return lexemeRepository.suggest(language, escaped + "%", fluent, limit).stream()
+        var rows = lexemeRepository.suggest(language, escaped + "%", WordNormalizer.normalize(prefix), fluent, limit);
+        boolean checkOtherSpellings = rows.stream().anyMatch(row -> !"SERVED_BY_LEXICON".equals(row.getAvailability()))
+                && lexemeRepository.existsByLanguage(language);
+        return rows.stream()
                 .map(row -> new LexiconSuggestion(
                         row.getHeadword(),
                         row.getPos(),
                         row.getGender(),
                         row.getGloss(),
-                        row.getZipf() == null ? null : row.getZipf().doubleValue()))
+                        row.getZipf() == null ? null : row.getZipf().doubleValue(),
+                        checkOtherSpellings
+                                        && !"SERVED_BY_LEXICON".equals(row.getAvailability())
+                                        && !matchingLexemes(language, row.getHeadword())
+                                                .isEmpty()
+                                ? "SERVED_BY_LEXICON"
+                                : row.getAvailability()))
                 .toList();
     }
 

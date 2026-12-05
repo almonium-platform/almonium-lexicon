@@ -12,6 +12,8 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 public interface LexemeRepository extends JpaRepository<Lexeme, UUID> {
+    boolean existsByLanguage(String language);
+
     List<Lexeme> findByLanguageAndHeadword(String language, String headword);
 
     Optional<Lexeme> findByLanguageAndLemmaAndPosAndHomographNo(
@@ -166,34 +168,58 @@ public interface LexemeRepository extends JpaRepository<Lexeme, UUID> {
      */
     @Query(nativeQuery = true, value = """
             with matches as (
-                select l.id, l.headword, l.pos, l.grammar, l.zipf, 0 as via_form
+                select l.id, l.headword, l.pos, l.grammar, l.zipf, 0 as via_form, lower(l.headword) = :exact as exact_match
                 from lexicon.lexeme l
                 where l.language = :language and lower(l.headword) like :pattern
                 union all
-                select l.id, l.headword, l.pos, l.grammar, l.zipf, 1
+                select l.id, l.headword, l.pos, l.grammar, l.zipf, 1, f.normalized_form = :exact
                 from lexicon.lexeme_form f join lexicon.lexeme l on l.id = f.lexeme_id
                 where f.language = :language and f.normalized_form like :pattern
+                union all
+                select l.id, l.headword, l.pos, l.grammar, l.zipf, 1, a.normalized_alias = :exact
+                from lexicon.entry_alias a join lexicon.lexeme l on l.language = a.language and l.headword = a.headword
+                where a.language = :language and a.normalized_alias like :pattern
             ), best as (
                 select distinct on (lower(m.headword)) m.*
                 from matches m
-                order by lower(m.headword), m.via_form,
+                order by lower(m.headword), m.exact_match desc, m.via_form,
                          (select count(*) from lexicon.sense s where s.lexeme_id = m.id) desc
             )
-            select b.headword as headword, b.pos as pos, b.grammar ->> 'gender' as gender, b.zipf as zipf,
+            , candidates as (
+                select b.headword, b.id, b.pos, b.grammar ->> 'gender' as gender, b.zipf,
+                       'SERVED_BY_LEXICON' as availability, b.via_form as tier, b.exact_match
+                from best b
+                union all
+                select s.headword, null, null, null, s.zipf,
+                       case when s.approved then 'APPROVED_UNWRITTEN' else 'INDEX_NOT_APPROVED' end,
+                       case when s.approved then 2 else 3 end, s.normalized = :exact
+                from lexicon.suggestion_word s
+                where s.language = :language and s.normalized like :pattern
+                  and not exists (select 1 from best b where lower(b.headword) = s.normalized)
+                  and not exists (select 1 from lexicon.lexeme_form f
+                                  where f.language = s.language and f.normalized_form = s.normalized)
+                  and not exists (select 1 from lexicon.entry_alias a
+                                  where a.language = s.language and a.normalized_alias = s.normalized)
+            )
+            select c.headword as headword, c.pos as pos, c.gender as gender, c.zipf as zipf,
+                   c.availability as availability,
                    (select g.gloss from lexicon.sense s join lexicon.sense_gloss g on g.sense_id = s.id
-                    where s.lexeme_id = b.id and g.fluent_language = :fluent
+                    where s.lexeme_id = c.id and g.fluent_language = :fluent
                     order by s.position, g.rank limit 1) as gloss
-            from best b
-            order by b.via_form, b.zipf desc nulls last, length(b.headword), b.headword
+            from candidates c
+            order by c.exact_match desc, c.tier, c.zipf desc nulls last, length(c.headword), c.headword
             limit :limit
             """)
     List<SuggestionRow> suggest(
             @Param("language") String language,
             @Param("pattern") String pattern,
+            @Param("exact") String exact,
             @Param("fluent") String fluent,
             @Param("limit") int limit);
 
     interface SuggestionRow {
+        String getAvailability();
+
         String getHeadword();
 
         String getPos();

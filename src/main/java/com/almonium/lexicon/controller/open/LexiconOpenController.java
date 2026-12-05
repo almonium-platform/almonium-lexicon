@@ -51,9 +51,9 @@ public class LexiconOpenController {
      */
     @GetMapping("/{language}/suggestions")
     public ResponseEntity<List<LexiconSuggestion>> suggestions(
-            @PathVariable @Pattern(regexp = "^[a-z]{2}$") String language,
+            @PathVariable @Pattern(regexp = "^[a-z]{2,3}$") String language,
             @RequestParam @NotBlank @Size(max = 64) String prefix,
-            @RequestParam(required = false) @Pattern(regexp = "^[a-z]{2}$") String fluent,
+            @RequestParam(required = false) @Pattern(regexp = "^[a-z]{2,3}$") String fluent,
             @RequestParam(defaultValue = "6") @Min(1) @Max(10) int limit) {
         return ResponseEntity.ok()
                 .cacheControl(CacheControl.maxAge(FRESH_FOR).cachePublic())

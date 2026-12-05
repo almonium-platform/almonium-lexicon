@@ -1,23 +1,27 @@
 package com.almonium.lexicon.flow;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.groups.Tuple.tuple;
 
 import com.almonium.lexicon.ask.Dictionary;
 import com.almonium.lexicon.config.PostgresContainer;
 import com.almonium.lexicon.controller.internal.LexiconPublicationController;
 import com.almonium.lexicon.controller.internal.SpellingIndexController;
+import com.almonium.lexicon.controller.internal.SuggestionIndexController;
 import com.almonium.lexicon.controller.open.LexiconOpenController;
 import com.almonium.lexicon.dto.response.LexiconEntryResponse;
 import com.almonium.lexicon.dto.response.LexiconMiss;
 import com.almonium.lexicon.dto.response.LexiconSuggestion;
 import com.almonium.lexicon.dto.response.SpellingBatchResult;
 import com.almonium.lexicon.model.enums.LexiconMissKind;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.UUID;
+import java.util.zip.GZIPOutputStream;
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 import org.junit.jupiter.api.BeforeEach;
@@ -69,6 +73,46 @@ class LexiconMissFlowTest {
         jdbc.update("delete from lexicon.entry_version");
         jdbc.update("delete from lexicon.entry_alias");
         jdbc.update("delete from lexicon.spelling");
+        jdbc.update("delete from lexicon.suggestion_word");
+    }
+
+    @Autowired
+    SuggestionIndexController suggestions;
+
+    @Test
+    void autocompleteCombinesPublishedApprovedAndIndexedWordsAndReplacesOneLanguage() throws IOException {
+        publish(entry("antenna"));
+        replaceSuggestions(
+                "en",
+                "[[\"antenna\",\"antenna\",3.0,true],[\"ant\",\"ant\",2.1,false],[\"ante up\",\"ante up\",4,true]]");
+        replaceSuggestions("fil", "[[\"antigo\",\"antigo\",3.2,false]]");
+        assertThat(dictionary.suggest("en", "ant", "en", 6))
+                .extracting(LexiconSuggestion::headword, LexiconSuggestion::availability)
+                .containsExactly(
+                        tuple("ant", "INDEX_NOT_APPROVED"),
+                        tuple("antenna", "SERVED_BY_LEXICON"),
+                        tuple("ante up", "APPROVED_UNWRITTEN"));
+        replaceSuggestions("en", "[[\"antenná\",\"antenná\",2.1,false]]");
+        assertThat(dictionary.suggest("en", "antenná", null, 6))
+                .extracting(LexiconSuggestion::availability)
+                .containsExactly("SERVED_BY_LEXICON");
+        replaceSuggestions("en", "[]");
+        assertThat(dictionary.suggest("en", "ant", null, 6))
+                .extracting(LexiconSuggestion::headword)
+                .containsExactly("antenna");
+        assertThat(dictionary.suggest("fil", "ant", null, 6))
+                .extracting(LexiconSuggestion::headword)
+                .containsExactly("antigo");
+    }
+
+    private void replaceSuggestions(String language, String rows) throws IOException {
+        var bytes = new ByteArrayOutputStream();
+        try (var zip = new GZIPOutputStream(bytes)) {
+            zip.write((language + "\n" + rows + "\n").getBytes(StandardCharsets.UTF_8));
+        }
+        byte[] body = bytes.toByteArray();
+        long timestamp = System.currentTimeMillis() / 1000;
+        suggestions.replace(timestamp, sign(timestamp, body), body);
     }
 
     @Test
