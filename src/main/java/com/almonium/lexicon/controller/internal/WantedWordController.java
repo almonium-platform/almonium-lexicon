@@ -1,6 +1,7 @@
 package com.almonium.lexicon.controller.internal;
 
 import com.almonium.lexicon.config.PublisherSignature;
+import com.almonium.lexicon.dto.response.Wanted.DraftSense;
 import com.almonium.lexicon.repository.WantedWordStore.Taken;
 import com.almonium.lexicon.service.WantedWait;
 import com.almonium.lexicon.service.WantedWords;
@@ -110,6 +111,8 @@ public class WantedWordController {
 
     public record Progress(UUID id, WritingPhase phase) {}
 
+    public record Draft(UUID id, int sequence, List<DraftSense> senses) {}
+
     @PostMapping("/progress")
     public Recorded progress(
             @RequestHeader("X-Almonium-Studio-Timestamp") long timestamp,
@@ -121,6 +124,33 @@ public class WantedWordController {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Progress requires a claim and phase");
         }
         return new Recorded(wanted.progress(progress.id(), progress.phase().name()));
+    }
+
+    @PostMapping("/draft")
+    public Recorded draft(
+            @RequestHeader("X-Almonium-Studio-Timestamp") long timestamp,
+            @RequestHeader("X-Almonium-Studio-Signature") String signed,
+            @RequestBody byte[] body) {
+        signature.verify(timestamp, signed, body);
+        Draft draft = read(body, Draft.class);
+        if (draft.id() == null
+                || draft.sequence() < 1
+                || draft.senses() == null
+                || draft.senses().size() > 32
+                || draft.senses().stream()
+                        .anyMatch(sense -> sense == null
+                                || invalidDraftText(sense.definition())
+                                || invalidDraftText(sense.example()))) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid entry draft");
+        }
+        return new Recorded(wanted.draft(draft.id(), draft.sequence(), draft.senses()));
+    }
+
+    private static boolean invalidDraftText(String text) {
+        return text == null
+                || text.isBlank()
+                || text.codePointCount(0, text.length()) > 2000
+                || text.indexOf('\0') >= 0;
     }
 
     private <T> T read(byte[] body, Class<T> shape) {

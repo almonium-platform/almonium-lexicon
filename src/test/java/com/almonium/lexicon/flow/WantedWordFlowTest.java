@@ -17,6 +17,7 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Optional;
@@ -102,6 +103,36 @@ class WantedWordFlowTest {
 
         assertThat(dictionary.want("en", "antennas")).isEqualTo(new Wanted("antennas", WantedState.WRITTEN));
         assertThat(rows()).containsExactly("en antenna written asked 3");
+    }
+
+    @Test
+    void aDraftWakesReadersAndItsClaimCannotChangeOrKeepItAfterPublication() throws Exception {
+        dictionary.want("en", "antennas");
+        UUID claim = take(1).getFirst().id();
+        var first = new Wanted.DraftSense("A first definition.", "The first example.");
+        var second = new Wanted.DraftSense("A second definition.", "The second example.");
+        assertThat(draft(claim, 1, List.of(first))).isTrue();
+        var before = dictionary.awaited("en", "antennas", 0);
+        assertThat(before.draft().senses()).containsExactly(first);
+        var waiting = CompletableFuture.supplyAsync(() -> dictionary.awaitedSince(
+                "en", "antennas", 10, "GENERATING/" + before.draft().revision()));
+        assertThat(draft(claim, 2, List.of(first, second))).isTrue();
+        assertThat(waiting.get(3, TimeUnit.SECONDS).draft().senses()).containsExactly(first, second);
+        assertThat(draft(claim, 1, List.of(first))).isFalse();
+        assertThat(draft(UUID.randomUUID(), 3, List.of())).isFalse();
+        assertThat(draft(claim, 3, List.of())).isTrue();
+        assertThat(dictionary.awaited("en", "antennas", 0).draft().senses()).isEmpty();
+
+        publish("antenna");
+
+        assertThat(dictionary.awaited("en", "antennas", 0).draft()).isNull();
+        assertThat(draft(claim, 4, List.of(second))).isFalse();
+    }
+
+    private boolean draft(UUID claim, int sequence, List<Wanted.DraftSense> senses) {
+        byte[] body = objectMapper.writeValueAsBytes(new WantedWordController.Draft(claim, sequence, senses));
+        long timestamp = Instant.now().getEpochSecond();
+        return writer.draft(timestamp, sign(timestamp, body), body).recorded();
     }
 
     @Test

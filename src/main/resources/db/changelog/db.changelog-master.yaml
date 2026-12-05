@@ -54,3 +54,9 @@ databaseChangeLog:
       changes:
         - sql:
             sql: ALTER TABLE lexicon.pronunciation ADD COLUMN context text
+  - changeSet:
+      id: 20261205-wanted-draft
+      author: almonium
+      changes:
+        - sql:
+            sql: ALTER TABLE lexicon.wanted_word ADD COLUMN draft_sequence integer, ADD COLUMN draft_senses jsonb

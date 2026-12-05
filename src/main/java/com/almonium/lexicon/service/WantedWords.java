@@ -84,7 +84,7 @@ public class WantedWords {
      */
     private Wanted told(String language, String text, String word, WantedWordStore.Status state) {
         return switch (state.state()) {
-            case WantedWordStore.WRITING -> new Wanted(word, WantedState.WRITING, state.phase());
+            case WantedWordStore.WRITING -> new Wanted(word, WantedState.WRITING, state.phase(), state.draft());
             case WantedWordStore.FAILED -> new Wanted(word, WantedState.FAILED);
             case WantedWordStore.WRITTEN ->
                 lookup.lookup(language, text).isPresent()
@@ -128,6 +128,12 @@ public class WantedWords {
 
     public boolean progress(UUID id, String phase) {
         var recorded = store.progress(id, phase);
+        recorded.ifPresent(word -> signal.wordChanged(word.language(), word.word()));
+        return recorded.isPresent();
+    }
+
+    public boolean draft(UUID id, int sequence, List<Wanted.DraftSense> senses) {
+        var recorded = store.draft(id, sequence, senses);
         recorded.ifPresent(word -> signal.wordChanged(word.language(), word.word()));
         return recorded.isPresent();
     }

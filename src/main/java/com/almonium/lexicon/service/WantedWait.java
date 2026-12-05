@@ -52,8 +52,7 @@ public class WantedWait {
     public Wanted standing(String language, String text, Duration atMost, String phase) {
         long until = System.nanoTime() + shorter(atMost).toNanos();
         Wanted wanted = words.standing(language, text);
-        if (phase != null
-                && !phase.equals(wanted.phase() == null ? wanted.state().name() : wanted.phase())) return wanted;
+        if (phase != null && !wanted.matchesObservation(phase)) return wanted;
         if (!unsettled(wanted) || until - System.nanoTime() <= 0 || !held.tryAcquire()) return wanted;
         String word = wanted.word();
         var latch = signal.subscribe(language, word);
