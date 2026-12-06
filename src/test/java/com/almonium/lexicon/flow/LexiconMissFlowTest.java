@@ -200,6 +200,21 @@ class LexiconMissFlowTest {
     }
 
     @Test
+    void findsTheLanguageAndHeadwordOfAnUnwrittenExpression() {
+        index(
+                "en",
+                "build-1",
+                true,
+                row("lose the plot", "lose the plot", "L", List.of(), null),
+                row("lost the plot", null, "F", List.of("lose the plot"), "form"));
+
+        assertThat(dictionary.matchingLanguages("it", "lose the plot")).containsExactly("en");
+        assertThat(dictionary.matchingLanguages("it", "lost the plot")).containsExactly("en");
+        assertThat(dictionary.matchingLanguages("en", "lost the plot")).isEmpty();
+        assertThat(miss("lost the plot").word()).isEqualTo("lose the plot");
+    }
+
+    @Test
     void aNewBuildOfTheIndexReplacesTheOlderOne() {
         index(
                 "en",

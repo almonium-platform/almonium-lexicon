@@ -135,7 +135,7 @@ public interface LexemeRepository extends JpaRepository<Lexeme, UUID> {
 
     /**
      * Other languages in the lexicon that answer for a normalised word, ordered by how directly they name it
-     * (headword or lemma first, then an inflected form, then an alias) and by corpus Zipf score within each tier.
+     * (headword or lemma first, then an inflected form, then an alias, then a spelling known only to the index).
      */
     @Query(nativeQuery = true, value = """
             with hits as (
@@ -150,6 +150,12 @@ public interface LexemeRepository extends JpaRepository<Lexeme, UUID> {
                 select a.language as language, 2 as via, coalesce(l.zipf, 0) as zipf
                 from lexicon.entry_alias a join lexicon.lexeme l on l.language = a.language and l.headword = a.headword
                 where a.language <> :excluded and a.normalized_alias = :normalized
+                union all
+                select s.language, 3 as via, 0 as zipf
+                from lexicon.spelling s
+                where s.language <> :excluded and s.spelling = :normalized
+                  and (s.unfit is null or s.unfit in ('alternative', 'marginal')
+                       or (s.unfit = 'form' and s.flags !~ '[nN]' and s.lemmas <> '[]'))
             )
             select h.language as language
             from hits h

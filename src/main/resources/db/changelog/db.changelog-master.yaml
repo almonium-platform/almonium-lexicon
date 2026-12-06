@@ -68,3 +68,9 @@ databaseChangeLog:
             sql: |
               ALTER TABLE lexicon.lexeme ADD COLUMN published_key uuid;
               ALTER TABLE lexicon.lexeme_relation ADD COLUMN target_key uuid, ADD COLUMN target_homograph integer;
+  - changeSet:
+      id: 20261206-cross-language-spelling
+      author: almonium
+      changes:
+        - sql:
+            sql: CREATE INDEX ix_spelling_cross_language ON lexicon.spelling (spelling, language)
