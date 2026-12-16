@@ -6,6 +6,7 @@ import com.almonium.lexicon.dto.response.LexiconMiss;
 import com.almonium.lexicon.dto.response.LexiconSuggestion;
 import com.almonium.lexicon.dto.response.SenseVersion;
 import com.almonium.lexicon.dto.response.Wanted;
+import com.almonium.lexicon.repository.LemmaCountStore.EntryCount;
 import com.almonium.lexicon.repository.LemmaCountStore.LemmaCount;
 import com.almonium.lexicon.repository.ReportedWordStore.Target;
 import com.almonium.lexicon.repository.SenseFactsStore.SenseFacts;
@@ -64,6 +65,12 @@ public interface Dictionary {
 
     /** How many lemmas each language has, upper-case language codes. */
     List<LemmaCount> lemmas();
+
+    /**
+     * How many published entries a reader can open in each language, the largest first, upper-case language codes.
+     * Fewer than {@link #lemmas}: words kept from the old format and never published again are not counted.
+     */
+    List<EntryCount> entryCounts();
 
     /** The lexeme a report on a sense is about. */
     Optional<Target> senseTarget(String language, UUID senseKey);

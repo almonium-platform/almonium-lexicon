@@ -2,6 +2,7 @@ awaited(String, String, int): Wanted
 awaitedSince(String, String, int, String): Wanted
 definition(String, String): Optional<String>
 detail(String, String, String, UUID): Optional<WordDetail>
+entryCounts(): List<EntryCount>
 explain(String, String): LexiconMiss
 facts(UUID): Optional<SenseFacts>
 lemmas(): List<LemmaCount>
@@ -23,6 +24,7 @@ record ClipView(id: UUID, engine: String, voice: String, pace: BigDecimal, forma
 record CueView(kind: String, text: String, difficulty: String)
 record Draft(revision: String, senses: List<DraftSense>)
 record DraftSense(definition: String, example: String)
+record EntryCount(language: String, entries: long)
 record ExampleView(text: String, origin: String, translation: Map<String, String>)
 record FormView(id: UUID, form: String, features: Map<String, Object>, varieties: List<String>, senseKeys: List<UUID>, reading: String, notation: String, note: String)
 enum Generation {APPROVED, ON_DEMAND}

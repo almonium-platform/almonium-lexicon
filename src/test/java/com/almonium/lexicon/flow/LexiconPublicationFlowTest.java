@@ -825,6 +825,7 @@ class LexiconPublicationFlowTest {
         questions.put("detail", Arrays.asList("en", "en-GB", "antenna", null));
         questions.put("definition", List.of("en", "antenna"));
         questions.put("lemmas", List.of());
+        questions.put("entryCounts", List.of());
         questions.put("senseTarget", List.of("en", RADIO_SENSE));
         questions.put("wordTarget", List.of("en", "antenna"));
         questions.put(
@@ -853,6 +854,7 @@ class LexiconPublicationFlowTest {
         assertThat(answers.get("awaited").path("state").asString()).isEqualTo("NOT_WANTED");
         assertThat(answers.get("matchingLanguages")).hasSize(1);
         assertThat(answers.get("lemmas").get(0).path("language").asString()).isEqualTo("EN");
+        assertThat(answers.get("entryCounts").get(0).path("entries").asLong()).isPositive();
         assertThat(answers.get("senseTarget").path("headword").asString()).isEqualTo("antenna");
         assertThat(answers.get("wordTarget").path("entryVersion").asInt()).isEqualTo(1);
         assertThat(answers.get("standing").get(0).path("currentVersion").asInt())
