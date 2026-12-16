@@ -64,6 +64,13 @@ and key without a constraint.
   `LEXICON_PUBLISHER_SECRET`, in the headers `X-Almonium-Studio-Timestamp` and
   `X-Almonium-Studio-Signature`, no older than five minutes. The secret is the
   backends' publisher secret; it lives in the infra vault, never here.
+- A second secret, `LEXICON_ASKER_SECRET` (since 16 December 2026), signs the
+  same way and only asks: `/internal/lexicon/ask`, `want` and `requestEntry`
+  included, and `/internal/lexicon/sense-candidates`. Publishing, clips,
+  spellings and the writer's `/wanted/*` refuse it. It is for a machine that
+  reads this dictionary without being trusted to change it: the owner's laptop,
+  whose app and studio ask `lexicon.almonium.com` and keep no copy. A new
+  internal endpoint takes `verify`; `verifyAsker` only where nothing is written.
 - `ask/Dictionary.java` is a contract with `../almonium-be`
   (`learning/lexicon/door/Dictionary.java`): the same questions, and answers of
   the same shapes. `DictionaryContractTest` writes the interface out as text
@@ -93,13 +100,17 @@ and key without a constraint.
 
 ## Local run
 
-The database is one more database in the backend's local PostgreSQL
-(`../almonium-be/docker-compose.local.yaml` starts it and this service):
+The local app asks the deployed service, so this one runs on a laptop only
+while it is being changed. It starts on request, empty, on a PostgreSQL in
+memory, and everything in it is gone when it stops:
 
 ```bash
 ./mvnw -Dmaven.test.skip=true package
-docker compose -f ../almonium-be/docker-compose.local.yaml up -d --build almonium-lexicon
+docker compose -f ../almonium-be/docker-compose.local.yaml --profile lexicon up -d --build almonium-lexicon
 ```
+
+`../almonium-be/docs/LOCAL_DEVELOPMENT.md`, "The dictionary", says how to point
+the app at it, put entries in it and stop it.
 
 `.env.template` lists the settings for running the jar by hand.
 

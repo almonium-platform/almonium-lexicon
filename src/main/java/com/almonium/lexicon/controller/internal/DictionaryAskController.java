@@ -12,7 +12,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Where another backend asks this one's dictionary, signed like a publication. The body names the question and
+ * Where another backend asks this one's dictionary, signed with the publisher or the asker secret. The body names the question and
  * carries its arguments, so the signature covers both. Only a backend that holds the dictionary answers.
  */
 @RestController
@@ -27,7 +27,7 @@ public class DictionaryAskController {
             @RequestHeader("X-Almonium-Studio-Timestamp") long timestamp,
             @RequestHeader("X-Almonium-Studio-Signature") String signed,
             @RequestBody byte[] body) {
-        signature.verify(timestamp, signed, body);
+        signature.verifyAsker(timestamp, signed, body);
         return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body(answers.to(body));
     }
 }

@@ -56,7 +56,7 @@ class PronunciationClipControllerTest {
     @BeforeEach
     void setUp() {
         mvc = MockMvcBuilders.standaloneSetup(new PronunciationClipController(
-                        clipService, new PublisherSignature(SECRET), new ObjectMapper()))
+                        clipService, new PublisherSignature(SECRET, ""), new ObjectMapper()))
                 .build();
     }
 

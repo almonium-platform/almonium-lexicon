@@ -19,6 +19,7 @@ spring:
 app:
   lexicon:
     publisher-secret: test-publisher-secret
+    asker-secret: test-asker-secret
     wanted:
       writing-time: 15m
   audio:

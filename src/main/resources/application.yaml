@@ -36,9 +36,12 @@ management:
 
 app:
   lexicon:
-    # The secret a publisher of entries, clips and spellings signs with, and a backend that asks the dictionary.
-    # One value for everyone who may: it is the publisher secret of the Almonium backends.
+    # The secret a publisher of entries, clips and spellings signs with, and a deployed backend that asks the
+    # dictionary: the publisher secret of the Almonium backends.
     publisher-secret: ${LEXICON_PUBLISHER_SECRET}
+    # A second secret that only asks (and requests a missing entry) and can publish nothing: what a developer's
+    # machine is given. Empty, there is none.
+    asker-secret: ${LEXICON_ASKER_SECRET:}
     # Words readers looked up that have no entry are written on request (WantedWords). A word taken and neither
     # published nor refused within the writing time is handed out again.
     wanted:

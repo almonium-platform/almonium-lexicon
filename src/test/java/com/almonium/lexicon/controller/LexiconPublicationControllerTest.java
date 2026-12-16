@@ -50,7 +50,7 @@ class LexiconPublicationControllerTest {
     @BeforeEach
     void setUp() {
         controller = new LexiconPublicationController(
-                publicationService, new EntrySchema(), new PublisherSignature(SECRET), new ObjectMapper());
+                publicationService, new EntrySchema(), new PublisherSignature(SECRET, ""), new ObjectMapper());
     }
 
     @Test
