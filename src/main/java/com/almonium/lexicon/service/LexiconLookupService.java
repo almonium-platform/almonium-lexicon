@@ -140,12 +140,17 @@ public class LexiconLookupService {
         return verbs;
     }
 
-    /** A joined spelling on the writers' list (all'estero) is left a miss, so that asking for it has it written. */
+    /**
+     * A joined spelling that is a word of its own and on the writers' list (all'estero) is left a miss, so that asking
+     * for it has it written. The list alone does not say so: it was cut from corpus tokens and holds dell'altezza.
+     */
     private boolean awaitsAnEntryOfItsOwn(String language, String normalized) {
         return suggestionIndex
-                .exact(language, normalized)
-                .filter(SuggestionIndexStore.Candidate::approved)
-                .isPresent();
+                        .exact(language, normalized)
+                        .filter(SuggestionIndexStore.Candidate::approved)
+                        .isPresent()
+                && spellingStore.find(language, normalized).stream()
+                        .anyMatch(found -> found.spelling().equals(normalized) && found.isAWordOfItsOwn());
     }
 
     /**
@@ -197,6 +202,12 @@ public class LexiconLookupService {
      */
     public LexiconMiss explain(String language, String text) {
         String normalized = WordNormalizer.normalize(text);
+        if (!awaitsAnEntryOfItsOwn(language, normalized)) {
+            Optional<String> inside = JoinedWords.mainWord(language, normalized);
+            if (inside.isPresent()) {
+                return explain(language, inside.get());
+            }
+        }
         var candidate = suggestionIndex.exact(language, normalized);
         if (candidate.isPresent() && candidate.get().approved()) {
             return new LexiconMiss(
@@ -207,9 +218,11 @@ public class LexiconLookupService {
         }
         LexiconMiss miss = explainSpelling(language, normalized);
         if (miss.kind() != LexiconMissKind.NOT_WRITTEN) {
-            Optional<LexiconMiss> joined = explainJoined(language, normalized);
-            if (joined.isPresent()) {
-                return joined.get();
+            for (String infinitive : JoinedWords.infinitivesAroundZu(language, normalized)) {
+                LexiconMiss verb = explain(language, infinitive);
+                if (verb.kind() == LexiconMissKind.NOT_WRITTEN && !startsWithACapital(verb.word())) {
+                    return verb;
+                }
             }
         }
         if (candidate.isPresent()
@@ -218,17 +231,6 @@ public class LexiconLookupService {
             return new LexiconMiss(miss.kind(), miss.word(), miss.suggestions(), LexiconMiss.Generation.ON_DEMAND);
         }
         return miss;
-    }
-
-    /** What is said of the word inside a joined spelling, which is the one to write: homme for l'homme. */
-    private Optional<LexiconMiss> explainJoined(String language, String normalized) {
-        for (String infinitive : JoinedWords.infinitivesAroundZu(language, normalized)) {
-            LexiconMiss miss = explain(language, infinitive);
-            if (miss.kind() == LexiconMissKind.NOT_WRITTEN && !startsWithACapital(miss.word())) {
-                return Optional.of(miss);
-            }
-        }
-        return JoinedWords.mainWord(language, normalized).map(word -> explain(language, word));
     }
 
     private LexiconMiss explainSpelling(String language, String normalized) {

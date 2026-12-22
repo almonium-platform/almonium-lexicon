@@ -237,8 +237,17 @@ class LexiconMissFlowTest {
                 word("it", "acqua", "NOUN"),
                 word("it", "estero", "NOUN"));
         index("fr", "build-1", true, row("amour", "amour", "L", List.of(), null));
-        index("it", "build-1", true, row("dell'acqua", "Dell'Acqua", "N", List.of(), "name"));
-        replaceSuggestions("it", "[[\"all'estero\",\"all'estero\",4.0,true]]");
+        index(
+                "it",
+                "build-1",
+                true,
+                row("dell'acqua", "Dell'Acqua", "N", List.of(), "name"),
+                row("all'estero", "all'estero", "L", List.of(), null));
+        // The writers' list was cut from corpus tokens, so being on it does not make a joined spelling a word.
+        replaceSuggestions(
+                "it",
+                "[[\"all'estero\",\"all'estero\",4.0,true],[\"dell'estero\",\"dell'estero\",4.0,true],[\"dell'acqua\",\"dell'acqua\",4.0,true]]");
+        replaceSuggestions("fr", "[[\"d'amour\",\"d'amour\",4.0,true],[\"amour\",\"amour\",4.0,true]]");
 
         assertThat(lookup("fr", "L’homme").lexemes()).singleElement().satisfies(lexeme -> {
             assertThat(lexeme.headword()).isEqualTo("homme");
@@ -251,7 +260,8 @@ class LexiconMissFlowTest {
         assertThat(headwords("it", "dell'estero")).containsExactly("estero");
         assertThat(dictionary.lookup("it", "all'estero")).isEmpty();
         assertThat(dictionary.explain("it", "all'estero").word()).isEqualTo("all'estero");
-        assertThat(dictionary.explain("fr", "d'amour").word()).isEqualTo("amour");
+        // What is asked for is the word inside, not a writer's time on the joined spelling.
+        assertThat(dictionary.want("fr", "d'amour").word()).isEqualTo("amour");
         assertThat(dictionary.lookup("fr", "o'homme")).isEmpty();
     }
 

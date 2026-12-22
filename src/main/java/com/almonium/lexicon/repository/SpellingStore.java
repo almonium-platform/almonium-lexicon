@@ -31,6 +31,11 @@ public class SpellingStore {
         public boolean nameWithACapital() {
             return flags.contains("n") || flags.contains("N");
         }
+
+        /** A word worth an entry for more than being two words run together (all'estero, not lorsqu'on). */
+        public boolean isAWordOfItsOwn() {
+            return unfit == null && flags.contains("L");
+        }
     }
 
     public static final String UNFIT_NAME = "name";
