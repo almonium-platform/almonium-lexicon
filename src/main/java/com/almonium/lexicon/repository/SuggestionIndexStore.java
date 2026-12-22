@@ -45,8 +45,8 @@ public class SuggestionIndexStore {
             int count = 0;
             for (String line; (line = lines.readLine()) != null; ) {
                 count += jdbc.update("""
-                        insert into lexicon.suggestion_word(language, normalized, headword, zipf, approved)
-                        select ?, r->>0, r->>1, cast(r->>2 as numeric), cast(r->>3 as boolean)
+                        insert into lexicon.suggestion_word(language, normalized, headword, zipf, approved, source_varieties)
+                        select ?, r->>0, r->>1, cast(r->>2 as numeric), cast(r->>3 as boolean), r->4
                         from jsonb_array_elements(cast(? as jsonb)) r
                         """, language, line);
             }

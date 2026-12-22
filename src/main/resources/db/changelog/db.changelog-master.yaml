@@ -74,3 +74,9 @@ databaseChangeLog:
       changes:
         - sql:
             sql: CREATE INDEX ix_spelling_cross_language ON lexicon.spelling (spelling, language)
+  - changeSet:
+      id: 20261222-suggestion-source-varieties
+      author: almonium
+      changes:
+        - sql:
+            sql: ALTER TABLE lexicon.suggestion_word ADD COLUMN source_varieties jsonb

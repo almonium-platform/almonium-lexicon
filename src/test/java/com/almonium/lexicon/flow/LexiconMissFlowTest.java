@@ -110,6 +110,21 @@ class LexiconMissFlowTest {
                 .containsExactly("antigo");
     }
 
+    @Test
+    void retainsEachAttestedWrittenStandardOnTheSuggestion() throws IOException {
+        replaceSuggestions("no", """
+                [["ord","ord",null,false,["nb","nn"]],["hei","hei",null,false]]
+                """.strip());
+        assertThat(jdbc.queryForObject(
+                        "select source_varieties = '[\"nb\",\"nn\"]'::jsonb from lexicon.suggestion_word where language='no' and normalized='ord'",
+                        Boolean.class))
+                .isTrue();
+        assertThat(jdbc.queryForObject(
+                        "select source_varieties is null from lexicon.suggestion_word where language='no' and normalized='hei'",
+                        Boolean.class))
+                .isTrue();
+    }
+
     private void replaceSuggestions(String language, String rows) throws IOException {
         var bytes = new ByteArrayOutputStream();
         try (var zip = new GZIPOutputStream(bytes)) {
