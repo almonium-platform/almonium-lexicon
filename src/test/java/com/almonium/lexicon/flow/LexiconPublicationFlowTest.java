@@ -2,6 +2,7 @@ package com.almonium.lexicon.flow;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 
 import com.almonium.lexicon.ask.Dictionary;
 import com.almonium.lexicon.config.PostgresContainer;
@@ -287,6 +288,8 @@ class LexiconPublicationFlowTest {
                 .put("reading", "anténna")
                 .put("notation", "stress")
                 .put("context", "in careful speech")
+                .put("before", "Vowel")
+                .put("weak", true)
                 .put("note", "older");
         lexeme.putArray("relations")
                 .addObject()
@@ -315,8 +318,12 @@ class LexiconPublicationFlowTest {
         assertThat(noun.relations().getFirst().senses()).containsExactly(2);
         assertThat(noun.pronunciations())
                 .filteredOn(p -> p.rank() == 2)
-                .extracting(PronunciationView::context)
-                .containsExactly("in careful speech");
+                .extracting(PronunciationView::context, PronunciationView::before, PronunciationView::weak)
+                .containsExactly(tuple("in careful speech", "Vowel", true));
+        assertThat(noun.pronunciations())
+                .filteredOn(p -> p.rank() == 1)
+                .extracting(PronunciationView::before, PronunciationView::weak)
+                .containsOnly(tuple(null, null));
         assertThat(noun.pronunciations().stream()
                         .filter(pronunciation -> pronunciation.formId() == null)
                         .map(pronunciation -> pronunciation.variety() + " " + pronunciation.rank() + " "

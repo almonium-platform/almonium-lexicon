@@ -241,6 +241,8 @@ public class LexiconPublicationService {
                     writer);
             pronunciation.setNote(spoken.note());
             pronunciation.setContext(spoken.context());
+            pronunciation.setBefore(spoken.before());
+            pronunciation.setWeak(spoken.weak());
             pronunciation.setNotation(spoken.notation());
             pronunciation.setAccent(spoken.accent());
             pronunciation.setSpelling(spoken.spelling());

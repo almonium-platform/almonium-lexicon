@@ -80,3 +80,9 @@ databaseChangeLog:
       changes:
         - sql:
             sql: ALTER TABLE lexicon.suggestion_word ADD COLUMN source_varieties jsonb
+  - changeSet:
+      id: 20261222-pronunciation-before-weak
+      author: almonium
+      changes:
+        - sql:
+            sql: ALTER TABLE lexicon.pronunciation ADD COLUMN before text, ADD COLUMN weak boolean

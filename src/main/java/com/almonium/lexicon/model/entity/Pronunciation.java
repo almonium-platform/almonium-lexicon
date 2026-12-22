@@ -55,6 +55,15 @@ public class Pronunciation {
 
     String context;
 
+    /**
+     * What follows the word when this reading is the one said, for a program to read: Vowel, Cons (a word that begins
+     * with a vowel or a consonant sound) or Pause (nothing in its phrase); null when the next sound does not decide.
+     */
+    String before;
+
+    /** True on the word's weak form (English and /ənd/); null otherwise. */
+    Boolean weak;
+
     /** The word as read, in {@code notation}: kana, pinyin, the spelling with its stress marked (рука́). */
     String reading;
 

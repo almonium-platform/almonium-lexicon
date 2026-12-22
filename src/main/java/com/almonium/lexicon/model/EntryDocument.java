@@ -105,6 +105,8 @@ public record EntryDocument(
             String notation,
             String note,
             String context,
+            String before,
+            Boolean weak,
             String spelling,
             Integer accent) {}
 

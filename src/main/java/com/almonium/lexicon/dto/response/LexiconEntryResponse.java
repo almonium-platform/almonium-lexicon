@@ -61,6 +61,9 @@ public record LexiconEntryResponse(String language, String text, List<LexemeView
      * {@code phonemic} is the IPA transcription and {@code reading} the word as read in {@code notation} (kana, the
      * spelling with its stress marked); an entry gives one or both. {@code spelling} names the spelling the reading
      * belongs to when the lemma's spellings are said differently; {@code accent} is the Japanese pitch accent.
+     * {@code context} says in words when this reading is the one said, and {@code before} and {@code weak} say it for a
+     * program: {@code before} is what follows the word (Vowel, Cons: a word that begins with a vowel or a consonant
+     * sound; Pause: nothing in its phrase), {@code weak} is true on a weak form. Both are null where neither decides.
      */
     public record PronunciationView(
             UUID id,
@@ -74,6 +77,8 @@ public record LexiconEntryResponse(String language, String text, List<LexemeView
             String spelling,
             String note,
             String context,
+            String before,
+            Boolean weak,
             String status,
             List<ClipView> clips) {}
 
