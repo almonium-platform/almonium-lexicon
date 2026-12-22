@@ -33,7 +33,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Resolves a reader's word to its lexemes: those it names directly, by headword or lemma, come first; then those it
- * is an inflected form of, each remembering which form matched. A word that is neither is looked for among the
+ * is an inflected form of, each remembering which form matched, and where it names none, the words the index of
+ * spellings knows it as a form of besides. A word that is neither is looked for among the
  * spellings other entries answer for (colour under color, signed under sign), then with its accents set aside (cafe
  * under café), and last in the index of spellings, which knows the forms no entry lists (walked under walk) and the
  * forms of those forms (opérée under opéré under opérer). What even the index does not lead anywhere may be two words
@@ -92,6 +93,9 @@ public class LexiconLookupService {
                 matches.put(form.getLexeme(), form);
             }
         }
+        if (!matches.isEmpty() && !matches.containsValue(null)) {
+            alsoTheFormsNoEntryLists(language, normalized, matches);
+        }
         if (matches.isEmpty()) {
             for (Lexeme lexeme : lexemeRepository.findByLanguageAndAlias(language, normalized)) {
                 matches.put(lexeme, null);
@@ -121,6 +125,23 @@ public class LexiconLookupService {
             JoinedWords.mainWord(language, normalized).ifPresent(word -> matches.putAll(matchesOf(language, word)));
         }
         return matches;
+    }
+
+    /**
+     * A spelling that is nobody's headword and a listed form of one word may be a form of another that lists none:
+     * parti is the second person of partire, which lists it for its stress, and the plural of parte, which is regular.
+     * The index knows both, so its words are added to those the entries gave. A spelling that names a lexeme is left
+     * to the entries alone, as before.
+     */
+    private void alsoTheFormsNoEntryLists(String language, String normalized, Map<Lexeme, LexemeForm> matches) {
+        for (Spelling spelling : spellingStore.find(language, normalized)) {
+            if (!spelling.spelling().equals(normalized)) {
+                continue;
+            }
+            for (Lexeme lexeme : entriesOf(language, spelling.lemmas())) {
+                matches.putIfAbsent(lexeme, formNoEntryLists(lexeme, spelling.spelling()));
+            }
+        }
     }
 
     /** The verbs a German infinitive with zu inside belongs to: einzusteigen is a form of einsteigen. */

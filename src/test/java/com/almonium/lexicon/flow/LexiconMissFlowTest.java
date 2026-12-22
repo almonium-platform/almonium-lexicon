@@ -177,6 +177,32 @@ class LexiconMissFlowTest {
     }
 
     @Test
+    void aListedFormOfOneWordAlsoLeadsToTheWordThatListsNoForms() {
+        ObjectNode partire = word("it", "partire", "VERB");
+        ObjectNode form =
+                ((ObjectNode) partire.get("lexemes").get(0)).putArray("forms").addObject();
+        form.put("form", "parti").put("reading", "pàrti");
+        form.putObject("features").put("Person", "2").put("Number", "Sing");
+        publish(partire, word("it", "parte", "NOUN"), word("it", "abito", "NOUN"), word("it", "abitare", "VERB"));
+        index(
+                "it",
+                "build-1",
+                true,
+                row("parti", null, "F", List.of("parte", "partire"), "form"),
+                row("abito", "abito", "FL", List.of("abitare"), null));
+
+        // parti: the form partire lists, and the plural parte does not list.
+        assertThat(lookup("it", "parti").lexemes())
+                .extracting(
+                        lexeme -> lexeme.headword() + " " + lexeme.matchedForm().reading())
+                .containsExactly("partire pàrti", "parte null");
+        // A spelling that names a lexeme is left to the entries: the index is not asked.
+        assertThat(lookup("it", "abito").lexemes())
+                .extracting(LexiconEntryResponse.LexemeView::headword)
+                .containsExactly("abito");
+    }
+
+    @Test
     void aFormOfAFormLeadsToTheWordBehindBoth() {
         publish(word("fr", "opérer", "VERB"), word("de", "spielen", "VERB"));
         index(
