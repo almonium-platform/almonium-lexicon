@@ -26,6 +26,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -34,8 +35,11 @@ import org.springframework.transaction.annotation.Transactional;
  * Resolves a reader's word to its lexemes: those it names directly, by headword or lemma, come first; then those it
  * is an inflected form of, each remembering which form matched. A word that is neither is looked for among the
  * spellings other entries answer for (colour under color, signed under sign), then with its accents set aside (cafe
- * under café), and last in the index of spellings, which knows the forms no entry lists (walked under walk). When
- * all of that finds nothing, {@link #explain} says what the word is: one not written yet, a name, a misspelling.
+ * under café), and last in the index of spellings, which knows the forms no entry lists (walked under walk) and the
+ * forms of those forms (opérée under opéré under opérer). What even the index does not lead anywhere may be two words
+ * written as one: a German infinitive around its zu, a French or Italian word behind an apostrophe
+ * ({@link JoinedWords}). When all of that finds nothing, {@link #explain} says what the word is: one not written yet,
+ * a name, a misspelling.
  */
 @Service
 @RequiredArgsConstructor
@@ -52,6 +56,7 @@ public class LexiconLookupService {
 
     private static final Set<String> WRITER_LANGUAGES = Set.of("de", "en", "es", "fr", "it", "pt");
     private static final int SUGGESTIONS = 3;
+    private static final String VERB = "VERB";
     private static final Set<String> WRITABLE_AS_IT_IS = Set.of("marginal", "alternative");
 
     private final LexemeRepository lexemeRepository;
@@ -68,7 +73,16 @@ public class LexiconLookupService {
     }
 
     public Optional<LexiconEntryResponse> lookup(String language, String text) {
-        String normalized = WordNormalizer.normalize(text);
+        Map<Lexeme, LexemeForm> matches = matchesOf(language, WordNormalizer.normalize(text));
+        if (matches.isEmpty()) {
+            return Optional.empty();
+        }
+        return Optional.of(
+                mapper.toResponse(language, text, matches, clipsOf(matches.keySet()), homophonesOf(matches)));
+    }
+
+    /** The lexemes the word leads to, each with the form of it the word is, or null where it names the lexeme. */
+    private Map<Lexeme, LexemeForm> matchesOf(String language, String normalized) {
         Map<Lexeme, LexemeForm> matches = new LinkedHashMap<>();
         for (Lexeme lexeme : lexemeRepository.findByLanguageAndNormalizedWord(language, normalized)) {
             matches.put(lexeme, null);
@@ -93,7 +107,7 @@ public class LexiconLookupService {
         }
         if (matches.isEmpty()) {
             for (Spelling spelling : spellingStore.find(language, normalized)) {
-                entriesOf(language, spelling.lemmas())
+                entriesBehind(language, spelling)
                         .forEach(lexeme -> matches.put(lexeme, formNoEntryLists(lexeme, spelling.spelling())));
                 if (!matches.isEmpty()) {
                     break;
@@ -101,10 +115,79 @@ public class LexiconLookupService {
             }
         }
         if (matches.isEmpty()) {
-            return Optional.empty();
+            matches.putAll(zuInfinitive(language, normalized));
         }
-        return Optional.of(
-                mapper.toResponse(language, text, matches, clipsOf(matches.keySet()), homophonesOf(matches)));
+        if (matches.isEmpty() && !awaitsAnEntryOfItsOwn(language, normalized)) {
+            JoinedWords.mainWord(language, normalized).ifPresent(word -> matches.putAll(matchesOf(language, word)));
+        }
+        return matches;
+    }
+
+    /** The verbs a German infinitive with zu inside belongs to: einzusteigen is a form of einsteigen. */
+    private Map<Lexeme, LexemeForm> zuInfinitive(String language, String normalized) {
+        Map<Lexeme, LexemeForm> verbs = new LinkedHashMap<>();
+        for (String infinitive : JoinedWords.infinitivesAroundZu(language, normalized)) {
+            List<Lexeme> named = lexemeRepository.findByLanguageAndNormalizedWord(language, infinitive);
+            if (named.isEmpty()) {
+                named = lexemeRepository.findByLanguageAndFoldedWord(language, infinitive);
+            }
+            for (Lexeme lexeme : named) {
+                if (VERB.equals(lexeme.getPos())) {
+                    verbs.put(lexeme, formNoEntryLists(lexeme, normalized));
+                }
+            }
+        }
+        return verbs;
+    }
+
+    /** A joined spelling on the writers' list (all'estero) is left a miss, so that asking for it has it written. */
+    private boolean awaitsAnEntryOfItsOwn(String language, String normalized) {
+        return suggestionIndex
+                .exact(language, normalized)
+                .filter(SuggestionIndexStore.Candidate::approved)
+                .isPresent();
+    }
+
+    /**
+     * The entries of the words a spelling is a form of. Where a word has none and is itself only a form, those of
+     * the words behind it: the index gives opérée as a form of opéré, and opéré as one of opérer. A second step is
+     * enough for every such chain among the 60,000 most frequent spellings of each language.
+     */
+    private List<Lexeme> entriesBehind(String language, Spelling spelling) {
+        List<Lexeme> entries = entriesOf(language, spelling.lemmas());
+        if (!entries.isEmpty()) {
+            return entries;
+        }
+        for (String lemma : spelling.lemmas()) {
+            entries = lexemeRepository.findByLanguageAndAlias(language, WordNormalizer.normalize(lemma));
+            if (entries.isEmpty()) {
+                entries = entriesOf(language, wordsBehind(language, lemma));
+            }
+            if (!entries.isEmpty()) {
+                return entries;
+            }
+        }
+        return List.of();
+    }
+
+    /**
+     * What a word is itself a form of, empty when it is a word of its own. A word with a capital is not stepped over:
+     * the index files the German Spieler under spielen and Spielerin, and Spielern is a form of neither.
+     */
+    private List<String> wordsBehind(String language, String lemma) {
+        if (startsWithACapital(lemma)) {
+            return List.of();
+        }
+        String normalized = WordNormalizer.normalize(lemma);
+        return spellingStore.find(language, normalized).stream()
+                .filter(found -> found.spelling().equals(normalized))
+                .filter(found -> SpellingStore.UNFIT_FORM.equals(found.unfit()))
+                .flatMap(found -> found.lemmas().stream())
+                .toList();
+    }
+
+    private static boolean startsWithACapital(String word) {
+        return !word.isEmpty() && Character.isUpperCase(word.codePointAt(0));
     }
 
     /**
@@ -123,12 +206,29 @@ public class LexiconLookupService {
                     LexiconMiss.Generation.APPROVED);
         }
         LexiconMiss miss = explainSpelling(language, normalized);
+        if (miss.kind() != LexiconMissKind.NOT_WRITTEN) {
+            Optional<LexiconMiss> joined = explainJoined(language, normalized);
+            if (joined.isPresent()) {
+                return joined.get();
+            }
+        }
         if (candidate.isPresent()
                 && miss.kind() == LexiconMissKind.NOT_WRITTEN
                 && WRITER_LANGUAGES.contains(language)) {
             return new LexiconMiss(miss.kind(), miss.word(), miss.suggestions(), LexiconMiss.Generation.ON_DEMAND);
         }
         return miss;
+    }
+
+    /** What is said of the word inside a joined spelling, which is the one to write: homme for l'homme. */
+    private Optional<LexiconMiss> explainJoined(String language, String normalized) {
+        for (String infinitive : JoinedWords.infinitivesAroundZu(language, normalized)) {
+            LexiconMiss miss = explain(language, infinitive);
+            if (miss.kind() == LexiconMissKind.NOT_WRITTEN && !startsWithACapital(miss.word())) {
+                return Optional.of(miss);
+            }
+        }
+        return JoinedWords.mainWord(language, normalized).map(word -> explain(language, word));
     }
 
     private LexiconMiss explainSpelling(String language, String normalized) {
@@ -165,7 +265,13 @@ public class LexiconLookupService {
             return new LexiconMiss(LexiconMissKind.NAME, null, List.of());
         }
         boolean ofAName = false;
-        for (String lemma : form.lemmas()) {
+        List<String> words = form.lemmas().stream()
+                .flatMap(lemma -> {
+                    List<String> behind = wordsBehind(language, lemma);
+                    return behind.isEmpty() ? Stream.of(lemma) : behind.stream();
+                })
+                .toList();
+        for (String lemma : words) {
             String unfit = spellingStore.find(language, WordNormalizer.normalize(lemma)).stream()
                     .findFirst()
                     .map(Spelling::unfit)

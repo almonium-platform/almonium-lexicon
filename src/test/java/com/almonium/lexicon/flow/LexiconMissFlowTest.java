@@ -20,6 +20,7 @@ import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.zip.GZIPOutputStream;
 import javax.crypto.Mac;
@@ -176,6 +177,85 @@ class LexiconMissFlowTest {
     }
 
     @Test
+    void aFormOfAFormLeadsToTheWordBehindBoth() {
+        publish(word("fr", "opérer", "VERB"), word("de", "spielen", "VERB"));
+        index(
+                "fr",
+                "build-1",
+                true,
+                row("opérée", null, "F", List.of("opéré"), "form"),
+                row("opéré", null, "F", List.of("opérer"), "form"),
+                row("ciblée", null, "F", List.of("ciblé"), "form"),
+                row("ciblé", null, "F", List.of("cibler"), "form"),
+                row("cibler", "cibler", "L", List.of(), null));
+        index(
+                "de",
+                "build-1",
+                true,
+                row("spielern", null, "F", List.of("Spieler"), "form"),
+                row("spieler", null, "F", List.of("spielen"), "form"));
+
+        assertThat(lookup("fr", "Opérée").lexemes()).singleElement().satisfies(lexeme -> {
+            assertThat(lexeme.headword()).isEqualTo("opérer");
+            assertThat(lexeme.matchedForm().form()).isEqualTo("opérée");
+        });
+        assertThat(dictionary.lookup("fr", "ciblée")).isEmpty();
+        assertThat(dictionary.explain("fr", "ciblée").word()).isEqualTo("cibler");
+        // A noun is no form of the verb it is made from.
+        assertThat(dictionary.lookup("de", "Spielern")).isEmpty();
+    }
+
+    @Test
+    void aGermanInfinitiveAroundItsZuLeadsToTheVerb() {
+        publish(
+                word("de", "einsteigen", "VERB"),
+                word("de", "abdrucken", "VERB"),
+                word("de", "abdrücken", "VERB"),
+                word("de", "anstoßen", "VERB"),
+                word("de", "Nutngen", "NOUN"));
+
+        assertThat(lookup("de", "einzusteigen").lexemes()).singleElement().satisfies(lexeme -> {
+            assertThat(lexeme.headword()).isEqualTo("einsteigen");
+            assertThat(lexeme.matchedForm().form()).isEqualTo("einzusteigen");
+        });
+        assertThat(headwords("de", "abzudrucken")).containsExactly("abdrucken");
+        assertThat(headwords("de", "anzustossen")).containsExactly("anstoßen");
+        assertThat(dictionary.lookup("de", "nutzungen")).isEmpty();
+
+        index("de", "build-1", true, row("einbinden", "einbinden", "L", List.of(), null));
+        assertThat(dictionary.lookup("de", "einzubinden")).isEmpty();
+        assertThat(dictionary.explain("de", "einzubinden").word()).isEqualTo("einbinden");
+    }
+
+    @Test
+    void aWordBehindAnApostropheIsOpenedUnlessTheJoinedSpellingHasOrAwaitsAnEntry() throws IOException {
+        publish(
+                word("fr", "homme", "NOUN"),
+                word("fr", "hui", "NOUN"),
+                word("fr", "aujourd'hui", "ADV"),
+                word("fr", "lorsque", "SCONJ"),
+                word("it", "acqua", "NOUN"),
+                word("it", "estero", "NOUN"));
+        index("fr", "build-1", true, row("amour", "amour", "L", List.of(), null));
+        index("it", "build-1", true, row("dell'acqua", "Dell'Acqua", "N", List.of(), "name"));
+        replaceSuggestions("it", "[[\"all'estero\",\"all'estero\",4.0,true]]");
+
+        assertThat(lookup("fr", "L’homme").lexemes()).singleElement().satisfies(lexeme -> {
+            assertThat(lexeme.headword()).isEqualTo("homme");
+            assertThat(lexeme.matchedForm()).isNull();
+        });
+        assertThat(headwords("fr", "aujourd’hui")).containsExactly("aujourd'hui");
+        assertThat(headwords("fr", "d'aujourd'hui")).containsExactly("aujourd'hui");
+        assertThat(headwords("fr", "lorsqu'ils")).containsExactly("lorsque");
+        assertThat(headwords("it", "dell'acqua")).containsExactly("acqua");
+        assertThat(headwords("it", "dell'estero")).containsExactly("estero");
+        assertThat(dictionary.lookup("it", "all'estero")).isEmpty();
+        assertThat(dictionary.explain("it", "all'estero").word()).isEqualTo("all'estero");
+        assertThat(dictionary.explain("fr", "d'amour").word()).isEqualTo("amour");
+        assertThat(dictionary.lookup("fr", "o'homme")).isEmpty();
+    }
+
+    @Test
     void aWordWithNoEntryIsSaidToBeUnwrittenANameOrAMisspelling() {
         publish(entry("antenna"), entry("program"));
         index(
@@ -249,6 +329,28 @@ class LexiconMissFlowTest {
     private List<String> spellings() {
         return jdbc.queryForList(
                 "select spelling || ' ' || build from lexicon.spelling order by spelling", String.class);
+    }
+
+    private List<String> headwords(String language, String text) {
+        return lookup(language, text).lexemes().stream()
+                .map(LexiconEntryResponse.LexemeView::headword)
+                .toList();
+    }
+
+    /** The antenna entry as another word of another language: enough of an entry to be found. */
+    private ObjectNode word(String language, String headword, String pos) {
+        ObjectNode entry = respelled(headword);
+        entry.put("language", language);
+        ObjectNode lexeme = (ObjectNode) entry.get("lexemes").get(0);
+        lexeme.put("pos", pos);
+        lexeme.remove("grammar");
+        lexeme.putArray("pronunciations")
+                .addObject()
+                .put(
+                        "variety",
+                        Map.of("de", "de-DE", "fr", "fr-FR", "it", "it-IT").get(language))
+                .put("ipa", "/a/");
+        return entry;
     }
 
     private LexiconMiss miss(String word) {
