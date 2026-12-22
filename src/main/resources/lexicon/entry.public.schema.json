@@ -217,10 +217,6 @@
        ],
        "description": "How the word before treats the start of this one, stated where the first sound does not decide it: a French word that begins with h or with the sound of y, w or the u of huile, and a word that begins with a vowel and is treated as a consonant. Vowel: the word before elides and links (l'homme, les hommes with liaison, l'oiseau, l'huile). Cons: it does neither (le héros, le ouistiti, le yaourt, le onze). Both: speakers do either (l'hyène, la hyène)."
       },
-      "h_aspire": {
-       "type": "boolean",
-       "description": "Not published since 22 December 2026: see initial. Taken until every entry has been published again."
-      },
       "by_variety": {
        "type": "object",
        "propertyNames": {
