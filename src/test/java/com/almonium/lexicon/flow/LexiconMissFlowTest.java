@@ -183,19 +183,35 @@ class LexiconMissFlowTest {
                 ((ObjectNode) partire.get("lexemes").get(0)).putArray("forms").addObject();
         form.put("form", "parti").put("reading", "pàrti");
         form.putObject("features").put("Person", "2").put("Number", "Sing");
-        publish(partire, word("it", "parte", "NOUN"), word("it", "abito", "NOUN"), word("it", "abitare", "VERB"));
+        ObjectNode er = word("de", "er", "PRON");
+        ObjectNode dative =
+                ((ObjectNode) er.get("lexemes").get(0)).putArray("forms").addObject();
+        dative.put("form", "ihm");
+        dative.putObject("features").put("Case", "Dat");
+        publish(
+                partire,
+                word("it", "parte", "NOUN"),
+                word("it", "abito", "NOUN"),
+                word("it", "abitare", "VERB"),
+                er,
+                word("de", "ich", "PRON"));
         index(
                 "it",
                 "build-1",
                 true,
                 row("parti", null, "F", List.of("parte", "partire"), "form"),
                 row("abito", "abito", "FL", List.of("abitare"), null));
+        index("de", "build-1", true, row("ihm", null, "F", List.of("er", "ich"), "form"));
 
         // parti: the form partire lists, and the plural parte does not list.
         assertThat(lookup("it", "parti").lexemes())
                 .extracting(
                         lexeme -> lexeme.headword() + " " + lexeme.matchedForm().reading())
                 .containsExactly("partire pàrti", "parte null");
+        // A form a closed-class word lists is left to the entries: ihm is filed under ich too, and is not its form.
+        assertThat(lookup("de", "ihm").lexemes())
+                .extracting(LexiconEntryResponse.LexemeView::headword)
+                .containsExactly("er");
         // A spelling that names a lexeme is left to the entries: the index is not asked.
         assertThat(lookup("it", "abito").lexemes())
                 .extracting(LexiconEntryResponse.LexemeView::headword)

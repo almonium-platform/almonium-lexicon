@@ -46,6 +46,10 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
 public class LexiconLookupService {
+    /** The closed classes of Universal Dependencies: words with a few fixed forms, all of which the entry lists. */
+    private static final Set<String> CLOSED_CLASSES =
+            Set.of("ADP", "AUX", "CCONJ", "DET", "NUM", "PART", "PRON", "SCONJ");
+
     /** A word shorter than this is offered no near spellings: every short word is near a dozen others. */
     private static final int SHORTEST_CORRECTED = 4;
 
@@ -93,7 +97,9 @@ public class LexiconLookupService {
                 matches.put(form.getLexeme(), form);
             }
         }
-        if (!matches.isEmpty() && !matches.containsValue(null)) {
+        if (!matches.isEmpty()
+                && !matches.containsValue(null)
+                && matches.keySet().stream().noneMatch(lexeme -> CLOSED_CLASSES.contains(lexeme.getPos()))) {
             alsoTheFormsNoEntryLists(language, normalized, matches);
         }
         if (matches.isEmpty()) {
@@ -131,7 +137,9 @@ public class LexiconLookupService {
      * A spelling that is nobody's headword and a listed form of one word may be a form of another that lists none:
      * parti is the second person of partire, which lists it for its stress, and the plural of parte, which is regular.
      * The index knows both, so its words are added to those the entries gave. A spelling that names a lexeme is left
-     * to the entries alone, as before.
+     * to the entries alone, as before, and so is a form that a closed-class word lists: such a word has a few forms
+     * and its entry lists every one, while the source of the index prints the whole family on each member's page
+     * (ihm, the dative of er and es, is filed under ich, du and wir too).
      */
     private void alsoTheFormsNoEntryLists(String language, String normalized, Map<Lexeme, LexemeForm> matches) {
         for (Spelling spelling : spellingStore.find(language, normalized)) {
