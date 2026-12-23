@@ -34,7 +34,7 @@ record HomophoneView(lemma: String, pos: String, varieties: List<String>)
 record LemmaCount(language: String, lemmas: long)
 record LexemeView(id: UUID, headword: String, lemma: String, pos: String, homographNo: int, kind: String, grammar: Map<String, Object>, spellings: List<Map<String, Object>>, components: List<Map<String, Object>>, separable: Boolean, zipf: Double, status: String, matchedForm: FormView, forms: List<FormView>, pronunciations: List<PronunciationView>, senses: List<SenseView>, relations: List<RelationView>, homophones: List<HomophoneView>, parts: List<PartView>, capabilities: Capabilities, provenance: Provenance)
 record LexiconEntryResponse(language: String, text: String, lexemes: List<LexemeView>)
-record LexiconMiss(kind: LexiconMissKind, word: String, suggestions: List<LexiconSuggestion>, generation: Generation)
+record LexiconMiss(kind: LexiconMissKind, word: String, suggestions: List<LexiconSuggestion>, generation: Generation, suggestionIndexed: boolean)
 enum LexiconMissKind {NOT_WRITTEN, NAME, SHORTENED_OR_MISSPELLED, FRAGMENT, UNKNOWN}
 record LexiconSuggestion(headword: String, pos: String, gender: String, gloss: String, zipf: Double, availability: String)
 record PartView(text: String, gloss: String, role: String)

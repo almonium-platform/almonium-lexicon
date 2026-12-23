@@ -259,7 +259,9 @@ public class LexiconLookupService {
                 && WRITER_LANGUAGES.contains(language)) {
             return new LexiconMiss(miss.kind(), miss.word(), miss.suggestions(), LexiconMiss.Generation.ON_DEMAND);
         }
-        return miss;
+        return candidate.isPresent()
+                ? new LexiconMiss(miss.kind(), miss.word(), miss.suggestions(), miss.generation(), true)
+                : miss;
     }
 
     private LexiconMiss explainSpelling(String language, String normalized) {

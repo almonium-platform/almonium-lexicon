@@ -87,6 +87,11 @@ class LexiconMissFlowTest {
                 "en",
                 "[[\"antenna\",\"antenna\",3.0,true],[\"ant\",\"ant\",2.1,false],[\"ante up\",\"ante up\",4,true]]");
         replaceSuggestions("fil", "[[\"antigo\",\"antigo\",3.2,false]]");
+        var indexed = dictionary.explain("fil", "antigo");
+        assertThat(indexed.kind()).isEqualTo(LexiconMissKind.UNKNOWN);
+        assertThat(indexed.generation()).isNull();
+        assertThat(indexed.suggestionIndexed()).isTrue();
+        assertThat(dictionary.explain("fil", "antigoo").suggestionIndexed()).isFalse();
         assertThat(dictionary.suggest("en", "ant", "en", 6))
                 .extracting(LexiconSuggestion::headword, LexiconSuggestion::availability)
                 .containsExactly(
