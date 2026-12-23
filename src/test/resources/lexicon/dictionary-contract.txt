@@ -8,12 +8,15 @@ facts(UUID): Optional<SenseFacts>
 lemmas(): List<LemmaCount>
 lookup(String, String): Optional<LexiconEntryResponse>
 matchingLanguages(String, String): List<String>
+publishedEntry(String, String): Optional<LexiconEntryResponse>
 readings(String, String): List<Reading>
 recognizes(String, String): boolean
 requestEntry(String, String): Wanted
 sample(String, String, int): List<HigherLowerWord>
 senseTarget(String, UUID): Optional<Target>
 senseVersions(UUID): List<SenseVersion>
+sitemapRevisions(): List<LanguageRevision>
+sitemapWords(String, String, int): List<PublishedWord>
 standing(List<Reported>): List<Standing>
 suggest(String, String, String, int): List<LexiconSuggestion>
 want(String, String): Wanted
@@ -31,6 +34,7 @@ enum Generation {APPROVED, ON_DEMAND}
 record GlossView(text: String, exact: Boolean, collidesWith: String)
 record HigherLowerWord(headword: String, gloss: String, perMillion: double, rank: int)
 record HomophoneView(lemma: String, pos: String, varieties: List<String>)
+record LanguageRevision(language: String, revision: String)
 record LemmaCount(language: String, lemmas: long)
 record LexemeView(id: UUID, headword: String, lemma: String, pos: String, homographNo: int, kind: String, grammar: Map<String, Object>, spellings: List<Map<String, Object>>, components: List<Map<String, Object>>, separable: Boolean, zipf: Double, status: String, matchedForm: FormView, forms: List<FormView>, pronunciations: List<PronunciationView>, senses: List<SenseView>, relations: List<RelationView>, homophones: List<HomophoneView>, parts: List<PartView>, capabilities: Capabilities, provenance: Provenance)
 record LexiconEntryResponse(language: String, text: String, lexemes: List<LexemeView>)
@@ -40,6 +44,7 @@ record LexiconSuggestion(headword: String, pos: String, gender: String, gloss: S
 record PartView(text: String, gloss: String, role: String)
 record PronunciationView(id: UUID, formId: UUID, variety: String, rank: int, phonemic: String, reading: String, notation: String, accent: Integer, spelling: String, note: String, context: String, before: String, weak: Boolean, status: String, clips: List<ClipView>)
 record Provenance(writer: String, model: String, promptVersion: String, registerVersion: String, schemaVersion: String, entryVersion: int, builtAt: Instant)
+record PublishedWord(headword: String, modified: Instant)
 record Reading(lemma: String, ipa: String, zipf: double)
 record RegionScope(variety: String, extent: String)
 record RelationView(type: String, lemma: String, pos: String, lexemeId: UUID, evidence: String, senses: List<Integer>, features: Map<String, Object>)

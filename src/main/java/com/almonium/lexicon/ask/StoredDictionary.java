@@ -10,6 +10,7 @@ import com.almonium.lexicon.repository.HigherLowerWordStore;
 import com.almonium.lexicon.repository.LemmaCountStore;
 import com.almonium.lexicon.repository.LemmaCountStore.EntryCount;
 import com.almonium.lexicon.repository.LemmaCountStore.LemmaCount;
+import com.almonium.lexicon.repository.PublishedWordStore;
 import com.almonium.lexicon.repository.ReportedWordStore;
 import com.almonium.lexicon.repository.ReportedWordStore.Target;
 import com.almonium.lexicon.repository.SenseFactsStore;
@@ -38,6 +39,7 @@ public class StoredDictionary implements Dictionary {
     private final HigherLowerWordStore higherLowerWords;
     private final SpellTheSoundStore soundSpellings;
     private final LemmaCountStore sizes;
+    private final PublishedWordStore publishedWords;
     private final ReportedWordStore reports;
     private final SenseFactsStore senseFacts;
     private final SenseVersions versions;
@@ -115,6 +117,21 @@ public class StoredDictionary implements Dictionary {
     @Override
     public List<EntryCount> entryCounts() {
         return sizes.entries();
+    }
+
+    @Override
+    public Optional<LexiconEntryResponse> publishedEntry(String language, String headword) {
+        return lookupService.publishedEntry(language, headword);
+    }
+
+    @Override
+    public List<LanguageRevision> sitemapRevisions() {
+        return publishedWords.revisions();
+    }
+
+    @Override
+    public List<PublishedWord> sitemapWords(String language, String after, int limit) {
+        return publishedWords.page(language, after, limit);
     }
 
     @Override

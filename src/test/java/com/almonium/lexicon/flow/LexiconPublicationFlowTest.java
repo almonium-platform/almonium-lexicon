@@ -648,6 +648,40 @@ class LexiconPublicationFlowTest {
     }
 
     @Test
+    void publicPagesFollowPublicationRevisionAndWithdrawalWithoutResolvingAliases() {
+        assertThat(ask("sitemapRevisions", List.of()).size()).isZero();
+        publishBatch(publication("antenna"), publication("program"));
+        var before = ask("sitemapRevisions", List.of());
+        assertThat(before.get(0).get("language").asString()).isEqualTo("en");
+        var first = ask("sitemapWords", List.of("en", "", 1));
+        assertThat(first.size()).isOne();
+        assertThat(first.get(0).get("headword").asString()).isEqualTo("antenna");
+        var second = ask("sitemapWords", List.of("en", "antenna", 5));
+        assertThat(second.size()).isOne();
+        assertThat(second.get(0).get("headword").asString()).isEqualTo("program");
+        assertThat(ask("publishedEntry", List.of("en", "program"))
+                        .get("lexemes")
+                        .size())
+                .isEqualTo(2);
+        assertThat(ask("publishedEntry", List.of("en", "antennae")).isNull()).isTrue();
+        assertThat(ask("publishedEntry", List.of("en", "Antenna")).isNull()).isTrue();
+
+        publishOne(publication("antenna"));
+        var edited = ask("sitemapRevisions", List.of());
+        assertThat(edited).isNotEqualTo(before);
+        assertThat(ask("sitemapWords", List.of("en", "", 1)).get(0).get("modified"))
+                .isNotEqualTo(first.get(0).get("modified"));
+        ObjectNode withdrawn = entry("antenna");
+        withdrawn.putArray("lexemes");
+        withdrawn.put("reject", "withdrawn");
+        assertThat(publishOne(publication(withdrawn, meta("antenna"))).accepted())
+                .isTrue();
+        assertThat(ask("publishedEntry", List.of("en", "antenna")).isNull()).isTrue();
+        assertThat(ask("sitemapRevisions", List.of())).isNotEqualTo(edited);
+        assertThat(ask("sitemapWords", List.of("en", "", 5))).isEqualTo(second);
+    }
+
+    @Test
     void aRejectedHeadwordIsRecordedUntilAnEntryWithLexemesArrives() {
         publishOne(publication("antenna"));
         ObjectNode rejection = objectMapper.createObjectNode();
@@ -844,6 +878,9 @@ class LexiconPublicationFlowTest {
         questions.put("definition", List.of("en", "antenna"));
         questions.put("lemmas", List.of());
         questions.put("entryCounts", List.of());
+        questions.put("publishedEntry", List.of("en", "antenna"));
+        questions.put("sitemapRevisions", List.of());
+        questions.put("sitemapWords", List.of("en", "", 5));
         questions.put("senseTarget", List.of("en", RADIO_SENSE));
         questions.put("wordTarget", List.of("en", "antenna"));
         questions.put(

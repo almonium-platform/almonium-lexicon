@@ -72,6 +72,18 @@ public interface Dictionary {
      */
     List<EntryCount> entryCounts();
 
+    /** Only published headwords, never a spelling fallback or a request to the writers. */
+    Optional<LexiconEntryResponse> publishedEntry(String language, String headword);
+
+    List<LanguageRevision> sitemapRevisions();
+
+    /** In database order, strictly after the previous page's last headword. Start with the empty string. */
+    List<PublishedWord> sitemapWords(String language, String after, int limit);
+
+    record LanguageRevision(String language, String revision) {}
+
+    record PublishedWord(String headword, java.time.Instant modified) {}
+
     /** The lexeme a report on a sense is about. */
     Optional<Target> senseTarget(String language, UUID senseKey);
 

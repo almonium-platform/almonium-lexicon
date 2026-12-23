@@ -77,6 +77,15 @@ public class LexiconLookupService {
                 || lookup(language, text).isPresent();
     }
 
+    /** A dictionary page has one exact spelling and does not include matches on forms of other entries. */
+    public Optional<LexiconEntryResponse> publishedEntry(String language, String headword) {
+        Map<Lexeme, LexemeForm> matches = new LinkedHashMap<>();
+        lexemeRepository.publishedEntry(language, headword).forEach(lexeme -> matches.put(lexeme, null));
+        if (matches.isEmpty()) return Optional.empty();
+        return Optional.of(
+                mapper.toResponse(language, headword, matches, clipsOf(matches.keySet()), homophonesOf(matches)));
+    }
+
     public Optional<LexiconEntryResponse> lookup(String language, String text) {
         Map<Lexeme, LexemeForm> matches = matchesOf(language, WordNormalizer.normalize(text));
         if (matches.isEmpty()) {

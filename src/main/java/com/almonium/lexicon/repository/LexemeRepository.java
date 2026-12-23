@@ -14,6 +14,14 @@ import org.springframework.data.repository.query.Param;
 public interface LexemeRepository extends JpaRepository<Lexeme, UUID> {
     List<Lexeme> findByLanguageAndHeadword(String language, String headword);
 
+    @Query("""
+            select l from Lexeme l where l.language = :language and l.headword = :headword
+            and l.senses is not empty
+            and exists (select 1 from EntryVersion v where v.language = l.language and v.headword = l.headword)
+            order by l.homographNo, l.pos, l.lemma
+            """)
+    List<Lexeme> publishedEntry(String language, String headword);
+
     Optional<Lexeme> findByLanguageAndLemmaAndPosAndHomographNo(
             String language, String lemma, String pos, int homographNo);
 
