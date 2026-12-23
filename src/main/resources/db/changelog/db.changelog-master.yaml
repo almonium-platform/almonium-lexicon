@@ -86,3 +86,10 @@ databaseChangeLog:
       changes:
         - sql:
             sql: ALTER TABLE lexicon.pronunciation ADD COLUMN before text, ADD COLUMN weak boolean
+  - changeSet:
+      id: 20261223-relation-features
+      author: almonium
+      comment: Which form of the base word a form_of relation names (them of they, Case Acc), in a form's own values.
+      changes:
+        - sql:
+            sql: ALTER TABLE lexicon.lexeme_relation ADD COLUMN features jsonb

@@ -42,7 +42,7 @@ record PronunciationView(id: UUID, formId: UUID, variety: String, rank: int, pho
 record Provenance(writer: String, model: String, promptVersion: String, registerVersion: String, schemaVersion: String, entryVersion: int, builtAt: Instant)
 record Reading(lemma: String, ipa: String, zipf: double)
 record RegionScope(variety: String, extent: String)
-record RelationView(type: String, lemma: String, pos: String, lexemeId: UUID, evidence: String, senses: List<Integer>)
+record RelationView(type: String, lemma: String, pos: String, lexemeId: UUID, evidence: String, senses: List<Integer>, features: Map<String, Object>)
 record Reported(language: String, headword: String, senseKey: UUID)
 record SenseFacts(senseKey: UUID, language: String, headword: String, partOfSpeech: String, wordGrammar: String, definition: String, cefr: String, labels: String, regions: String, grammar: String, frames: String, collocations: String, antonyms: String, standardAlternative: String, examples: List<String>)
 record SenseVersion(language: String, headword: String, version: int, writer: String, builtAt: Instant, sense: Map<String, Object>, retiredTowards: String)

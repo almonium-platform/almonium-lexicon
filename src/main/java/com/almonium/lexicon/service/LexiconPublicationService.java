@@ -176,6 +176,7 @@ public class LexiconPublicationService {
             link.setTargetPos(relation.pos());
             link.setEvidence(relation.why());
             link.setSenses(relation.senses());
+            link.setFeatures(relation.features());
             if (relation.target() != null) {
                 link.setTargetKey(relation.target().id());
                 link.setTargetHomograph(relation.target().homograph());

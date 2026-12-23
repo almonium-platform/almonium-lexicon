@@ -298,12 +298,19 @@ class LexiconPublicationFlowTest {
                 .put("pos", "NOUN")
                 .putArray("senses")
                 .add(2);
+        ObjectNode formOf = ((ArrayNode) lexeme.get("relations")).addObject();
+        formOf.put("type", "form_of").put("lemma", "antenn").put("pos", "NOUN");
+        formOf.putObject("features").put("Number", "Plur").put("Case", "Acc");
 
         assertThat(publishBatch(antenna))
                 .extracting(EntryPublicationResult::message)
                 .containsOnlyNulls();
 
         LexemeView noun = lookup("en", "antenna").lexemes().getFirst();
+        assertThat(noun.relations().getFirst().features()).isNull();
+        assertThat(noun.relations().getLast().type()).isEqualTo("form_of");
+        assertThat(noun.relations().getLast().features())
+                .containsExactlyInAnyOrderEntriesOf(Map.of("Number", "Plur", "Case", "Acc"));
         assertThat(noun.forms().getFirst().varieties()).containsExactly("en-GB");
         assertThat(noun.forms().getFirst().note()).isEqualTo("in the insect sense");
         SenseView read = noun.senses().getFirst();

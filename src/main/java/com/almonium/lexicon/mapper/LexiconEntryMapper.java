@@ -188,7 +188,8 @@ public class LexiconEntryMapper {
                 relation.getTargetPos(),
                 relation.getResolvedTargetId(),
                 relation.getEvidence(),
-                relation.getSenses());
+                relation.getSenses(),
+                relation.getFeatures());
     }
 
     private PartView toView(LexemePart part) {

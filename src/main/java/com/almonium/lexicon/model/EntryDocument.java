@@ -141,8 +141,15 @@ public record EntryDocument(
         }
     }
 
+    /** {@code features} only with form_of: which form of the base word this word is, in a form's own values. */
     public record RelationDocument(
-            String type, String lemma, String pos, String why, List<Integer> senses, RelationTarget target) {}
+            String type,
+            String lemma,
+            String pos,
+            String why,
+            List<Integer> senses,
+            Map<String, Object> features,
+            RelationTarget target) {}
 
     public record RelationTarget(UUID id, int homograph) {}
 

@@ -10,6 +10,7 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
@@ -62,4 +63,11 @@ public class LexemeRelation {
     /** The senses of this lexeme, counted from 1, that the relation holds for; null for all of them. */
     @JdbcTypeCode(SqlTypes.JSON)
     List<Integer> senses;
+
+    /**
+     * Only with form_of: which form of the target this lexeme is, in the values the form carries among the target's
+     * forms (them of they: Case Acc, Number Plur, Person 3).
+     */
+    @JdbcTypeCode(SqlTypes.JSON)
+    Map<String, Object> features;
 }

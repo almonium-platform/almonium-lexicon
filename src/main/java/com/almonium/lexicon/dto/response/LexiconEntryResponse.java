@@ -129,9 +129,19 @@ public record LexiconEntryResponse(String language, String text, List<LexemeView
 
     public record CueView(String kind, String text, String difficulty) {}
 
-    /** {@code senses} are the senses of this lexeme, counted from 1, the relation holds for; null for all. */
+    /**
+     * {@code senses} are the senses of this lexeme, counted from 1, the relation holds for; null for all.
+     * {@code features} stand only on a form_of relation: which form of the named word this lexeme is, in the values a
+     * form carries (them: form_of they, Case Acc, Number Plur, Person 3).
+     */
     public record RelationView(
-            String type, String lemma, String pos, UUID lexemeId, String evidence, List<Integer> senses) {}
+            String type,
+            String lemma,
+            String pos,
+            UUID lexemeId,
+            String evidence,
+            List<Integer> senses,
+            Map<String, Object> features) {}
 
     public record PartView(String text, String gloss, String role) {}
 
