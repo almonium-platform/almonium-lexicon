@@ -69,12 +69,17 @@ public record EntryDocument(
         }
     }
 
-    /** One way the lemma is written, where and in which script; {@code preReform} for a spelling a reform retired. */
+    /**
+     * One way the lemma is written, where and in which script; {@code preReform} for a spelling a reform retired;
+     * {@code frequency} "mainly" or "often" for the spelling the word is mostly or often written in beside another
+     * (Earth for the planet, beside earth), in the senses that carry it.
+     */
     public record SpellingDocument(
             String text,
             List<String> varieties,
             @JsonProperty("pre_reform") Boolean preReform,
-            String script) {}
+            String script,
+            String frequency) {}
 
     /** A word of a multiword lexeme: as written, its lemma, and whether it inflects (head, agrees, fixed). */
     public record ComponentDocument(String text, String lemma, String inflects) {}

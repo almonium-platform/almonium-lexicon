@@ -198,6 +198,9 @@ public class LexiconPublicationService {
         if (document.script() != null) {
             spelling.put("script", document.script());
         }
+        if (document.frequency() != null) {
+            spelling.put("frequency", document.frequency());
+        }
         return spelling;
     }
 

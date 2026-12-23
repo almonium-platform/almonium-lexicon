@@ -168,6 +168,10 @@ class LexiconPublicationFlowTest {
         assertThat(programNoun.spellings())
                 .extracting(spelling -> spelling.get("text") + " " + spelling.get("varieties"))
                 .containsExactly("program [en-US, en-AU]", "programme [en-GB, en-IN]");
+        assertThat(programNoun.spellings()).noneMatch(spelling -> spelling.containsKey("frequency"));
+        assertThat(verb.spellings())
+                .extracting(spelling -> spelling.get("text") + " " + spelling.get("frequency"))
+                .containsExactly("program mainly", "programme null");
         SenseView broadcast = programNoun.senses().getFirst();
         assertThat(broadcast.frames()).containsExactly("a program about sth");
         assertThat(broadcast.collocations()).containsExactly("a program on TV");

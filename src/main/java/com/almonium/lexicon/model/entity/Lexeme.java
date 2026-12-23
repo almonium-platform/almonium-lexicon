@@ -57,7 +57,7 @@ public class Lexeme {
     @JdbcTypeCode(SqlTypes.JSON)
     Map<String, Object> grammar = new LinkedHashMap<>();
 
-    /** Every way the lemma is written, with where: {text, varieties, pre_reform, script}; null for one spelling. */
+    /** Every way the lemma is written, with where: {text, varieties, pre_reform, script, frequency}; null for one spelling. */
     @JdbcTypeCode(SqlTypes.JSON)
     List<Map<String, Object>> spellings;
 

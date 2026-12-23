@@ -30,7 +30,7 @@ public interface LexemeRepository extends JpaRepository<Lexeme, UUID> {
      * Words said exactly like the given lexemes: another lemma of the language whose own transcription in the same
      * variety is the same, slashes and syllable dots aside. Not a homophone: one of the lemma's own forms (French
      * arrivée of arriver), a word a relation derives it from or towards (its diminutive, its adverb; a confusable
-     * may well be said alike and stays), or a spelling of the same word, which shares the glosses of one sense in
+     * may well be said alike and stays, and so does the verb it is conjugated like), or a spelling of the same word, which shares the glosses of one sense in
      * two reader languages or more (humour, humor; plain and plane share only German Ebene and stay). One row per lexeme asked about, homophone lexeme and variety. The candidates are
      * gathered first and each test looks one way, so every lookup stays on an index (one query with both ways in an
      * OR scanned whole tables).
@@ -55,11 +55,11 @@ public interface LexemeRepository extends JpaRepository<Lexeme, UUID> {
                     where x.language = c.language and lower(x.lemma) = c.alike and f.normalized_form = c.said)
               and not exists (
                     select 1 from lexicon.lexeme x join lexicon.lexeme_relation r on r.lexeme_id = x.id
-                    where x.language = c.language and lower(x.lemma) = c.said and r.type <> 'confusable'
+                    where x.language = c.language and lower(x.lemma) = c.said and r.type not in ('confusable', 'inflects_like')
                       and lower(r.target_lemma) = c.alike)
               and not exists (
                     select 1 from lexicon.lexeme x join lexicon.lexeme_relation r on r.lexeme_id = x.id
-                    where x.language = c.language and lower(x.lemma) = c.alike and r.type <> 'confusable'
+                    where x.language = c.language and lower(x.lemma) = c.alike and r.type not in ('confusable', 'inflects_like')
                       and lower(r.target_lemma) = c.said)
               and not exists (
                     select 1
