@@ -24,6 +24,8 @@ import com.almonium.lexicon.dto.response.SenseVersion;
 import com.almonium.lexicon.dto.response.UnvoicedPronunciation;
 import com.almonium.lexicon.model.ClipObjectKey;
 import com.almonium.lexicon.model.RegionScope;
+import com.almonium.lexicon.repository.SenseCandidateStore;
+import com.almonium.lexicon.repository.SenseCandidateStore.SenseCandidate;
 import com.almonium.lexicon.service.SenseVersions;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -94,6 +96,9 @@ class LexiconPublicationFlowTest {
 
     @Autowired
     DictionaryAskController asking;
+
+    @Autowired
+    SenseCandidateStore senseCandidates;
 
     @BeforeEach
     void emptyLexicon() {
@@ -208,6 +213,23 @@ class LexiconPublicationFlowTest {
 
         assertThat(reading.entries("en", "nonesuch").getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
         assertThat(reading.entries("de", "antenna").getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+    }
+
+    @Test
+    void theSensesOfAWordOfABookAreFoundByAnotherSpellingOfItsEntry() {
+        publishOne(publication("program"));
+
+        List<SenseCandidate> byHeadword = senseCandidates.of("en", List.of("program"));
+        List<SenseCandidate> byOtherSpelling = senseCandidates.of("en", List.of("programme"));
+
+        assertThat(byHeadword).isNotEmpty();
+        assertThat(byOtherSpelling).extracting(SenseCandidate::word).containsOnly("programme");
+        assertThat(byOtherSpelling).extracting(SenseCandidate::headword).containsOnly("program");
+        assertThat(byOtherSpelling)
+                .extracting(SenseCandidate::sense)
+                .containsExactlyInAnyOrderElementsOf(
+                        byHeadword.stream().map(SenseCandidate::sense).toList());
+        assertThat(byOtherSpelling).extracting(SenseCandidate::pos).contains("NOUN", "VERB");
     }
 
     @Test

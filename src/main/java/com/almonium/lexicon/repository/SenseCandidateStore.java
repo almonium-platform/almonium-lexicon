@@ -18,9 +18,12 @@ public class SenseCandidateStore {
             String word, UUID sense, String lemma, String pos, String definition, String headword) {}
 
     /**
-     * The senses of lower-case words, reached by headword, lemma, form, alias, other spelling or the index of
-     * spellings. The studio's {@code catalog/sense_candidates.py} asks the same of this schema directly where it has
-     * a login to it; a change here belongs there too.
+     * The senses of lower-case words, reached by headword, lemma, form, alias or the index of spellings. Another
+     * spelling of a lexeme (colour beside color) is an alias of its entry, written at publication, so no part of
+     * this reads {@code lexeme.spellings}: the part that did walked every lexeme of the language for each question
+     * and made the planner read the whole table for the last join (413 ms for ten words on 24 December 2026, 1 ms
+     * without it, the same rows). The studio's {@code catalog/sense_candidates.py} asks the same of this schema
+     * directly where it has a login to it; a change here belongs there too.
      */
     public List<SenseCandidate> of(String language, List<String> words) {
         return jdbc.query(
@@ -35,11 +38,6 @@ public class SenseCandidateStore {
                     select w.word, l.id from wanted w join lexicon.entry_alias a
                       on a.language = :language and a.normalized_alias = w.word
                       join lexicon.lexeme l on l.language = a.language and l.headword = a.headword
-                    union
-                    select w.word, l.id from lexicon.lexeme l
-                      cross join lateral jsonb_array_elements(l.spellings) v
-                      join wanted w on w.word = lower(v->>'text')
-                      where l.language = :language and l.spellings is not null
                     union
                     select w.word, l.id from wanted w join lexicon.spelling sp
                       on sp.language = :language and sp.spelling = w.word
