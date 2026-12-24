@@ -274,6 +274,7 @@ class LexiconPublicationFlowTest {
         ObjectNode lexeme = (ObjectNode) antenna.path("entry").path("lexemes").get(0);
         ((ObjectNode) lexeme.path("forms").get(0)).putArray("varieties").add("en-GB");
         ((ObjectNode) lexeme.path("forms").get(0)).put("note", "in the insect sense");
+        ((ObjectNode) lexeme.path("forms").get(0)).put("frequency", "mainly");
         ObjectNode sense = (ObjectNode) lexeme.path("senses").get(0);
         // A region need not be a variety the product transcribes: Irish English, or English across the Caribbean.
         // A bare variety means only there.
@@ -317,6 +318,7 @@ class LexiconPublicationFlowTest {
                 .containsExactlyInAnyOrderEntriesOf(Map.of("Number", "Plur", "Case", "Acc"));
         assertThat(noun.forms().getFirst().varieties()).containsExactly("en-GB");
         assertThat(noun.forms().getFirst().note()).isEqualTo("in the insect sense");
+        assertThat(noun.forms().getFirst().frequency()).isEqualTo("mainly");
         SenseView read = noun.senses().getFirst();
         assertThat(read.regions())
                 .containsExactly(new RegionScope("en-IE", "only"), new RegionScope("en-029", "mainly"));

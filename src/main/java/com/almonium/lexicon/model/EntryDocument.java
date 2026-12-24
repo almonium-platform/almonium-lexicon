@@ -84,6 +84,10 @@ public record EntryDocument(
     /** A word of a multiword lexeme: as written, its lemma, and whether it inflects (head, agrees, fixed). */
     public record ComponentDocument(String text, String lemma, String inflects) {}
 
+    /**
+     * {@code frequency} "mainly", "often" or "sometimes" for a form used beside another of the same features (the
+     * plural a word usually takes, beside the one it sometimes takes); null for a form that is simply the form.
+     */
     public record FormDocument(
             String form,
             Map<String, Object> features,
@@ -92,7 +96,8 @@ public record EntryDocument(
             @JsonProperty("sense_ids") List<UUID> senseIds,
             String reading,
             String notation,
-            String note) {
+            String note,
+            String frequency) {
         public Map<String, Object> features() {
             return features == null ? Map.of() : features;
         }

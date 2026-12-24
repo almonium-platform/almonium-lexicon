@@ -29,7 +29,7 @@ record Draft(revision: String, senses: List<DraftSense>)
 record DraftSense(definition: String, example: String)
 record EntryCount(language: String, entries: long)
 record ExampleView(text: String, origin: String, translation: Map<String, String>)
-record FormView(id: UUID, form: String, features: Map<String, Object>, varieties: List<String>, senseKeys: List<UUID>, reading: String, notation: String, note: String)
+record FormView(id: UUID, form: String, features: Map<String, Object>, varieties: List<String>, senseKeys: List<UUID>, reading: String, notation: String, note: String, frequency: String)
 enum Generation {APPROVED, ON_DEMAND}
 record GlossView(text: String, exact: Boolean, collidesWith: String)
 record HigherLowerWord(headword: String, gloss: String, perMillion: double, rank: int)

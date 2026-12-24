@@ -93,3 +93,10 @@ databaseChangeLog:
       changes:
         - sql:
             sql: ALTER TABLE lexicon.lexeme_relation ADD COLUMN features jsonb
+  - changeSet:
+      id: 20261224-form-frequency
+      author: almonium
+      comment: How often a form is the one used beside another of the same features (mainly, often, sometimes).
+      changes:
+        - sql:
+            sql: ALTER TABLE lexicon.lexeme_form ADD COLUMN frequency character varying(16)

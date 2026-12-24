@@ -112,7 +112,8 @@ public class LexiconEntryMapper {
                 form.getSenseKeys(),
                 form.getReading(),
                 form.getNotation(),
-                form.getNote());
+                form.getNote(),
+                form.getFrequency());
     }
 
     private PronunciationView toView(Pronunciation pronunciation, List<AudioClip> clips) {

@@ -262,6 +262,7 @@ public class LexiconPublicationService {
             form.setReading(formDocument.reading());
             form.setNotation(formDocument.notation());
             form.setNote(formDocument.note());
+            form.setFrequency(formDocument.frequency());
             lexeme.addForm(form);
             String formKey = formDocument.form() + "#" + seen.merge(formDocument.form(), 1, Integer::sum);
             for (Map.Entry<String, String> ipa : formDocument.ipa().entrySet()) {
