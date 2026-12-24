@@ -201,6 +201,9 @@ public class LexiconPublicationService {
         if (document.frequency() != null) {
             spelling.put("frequency", document.frequency());
         }
+        if (Boolean.TRUE.equals(document.reformed())) {
+            spelling.put("reformed", true);
+        }
         return spelling;
     }
 
