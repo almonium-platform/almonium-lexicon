@@ -390,7 +390,7 @@ public class LexiconLookupService {
      *       word it does have, is that word before a full stop (Hause.) and is left alone;
      *   <li>a few letters that the index has with a point after them (a tap in a book sends bzgl for bzgl.) are
      *       that abbreviation, and the entry is written under the spelling with the point;
-     *   <li>a few letters the index calls a shortening and has no other way (thx, govt, but also recieve) may be
+     *   <li>a few letters the index calls a shortening and has no other way (thx, govt, and a misspelling as short) may be
      *       either. The miss keeps its name and its near spellings, and the reader, who sees the word in its
      *       sentence, may ask for the entry; the writer refuses a misspelling.
      * </ul>

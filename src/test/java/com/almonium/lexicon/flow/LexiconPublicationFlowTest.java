@@ -829,6 +829,27 @@ class LexiconPublicationFlowTest {
         assertThat(lookups.recognizes("en", "antennae.")).isFalse();
     }
 
+    @Test
+    void anAbbreviationWithASlashIsFoundByItsLetters() {
+        publishOne(publication(abbreviation("t/m"), meta("antenna")));
+        publishOne(publication("program"));
+        publishOne(publication(abbreviation("pro/gram"), meta("antenna")));
+
+        for (String written : List.of("t/m", "tm", "TM", "t.m.")) {
+            assertThat(lookup("en", written).lexemes())
+                    .as(written)
+                    .extracting(LexemeView::lemma)
+                    .containsExactly("t/m");
+        }
+        // a word with an entry of its own is that word, and the abbreviation only as it is written
+        assertThat(lookup("en", "program").lexemes())
+                .extracting(LexemeView::lemma)
+                .containsExactly("program", "program");
+        assertThat(lookup("en", "pro/gram").lexemes())
+                .extracting(LexemeView::lemma)
+                .containsExactly("pro/gram");
+    }
+
     /** The antenna fixture as an abbreviation of its own, written as given. */
     private ObjectNode abbreviation(String written) {
         ObjectNode entry = entry("antenna");

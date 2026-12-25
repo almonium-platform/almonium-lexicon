@@ -121,9 +121,9 @@ public interface LexemeRepository extends JpaRepository<Lexeme, UUID> {
     List<Lexeme> findByLanguageAndFoldedWord(@Param("language") String language, @Param("text") String text);
 
     /**
-     * The abbreviations a reader's word names once the points and the spaces are set aside: usw finds usw., z.B and
-     * zb find z. B., EEUU finds EE. UU. A tap in a book sends a word without its last point, and nobody types the
-     * spaces. Lexemes of kind abbreviation only, so that "in dem" does not find indem.
+     * The abbreviations a reader's word names once the points, the spaces and a slash are set aside: usw finds
+     * usw., z.B and zb find z. B., EEUU finds EE. UU., tm finds t/m. A tap in a book sends a word without its last
+     * point, and nobody types the spaces. Lexemes of kind abbreviation only, so that "in dem" does not find indem.
      */
     @Query(nativeQuery = true, value = """
             select l.* from lexicon.lexeme l

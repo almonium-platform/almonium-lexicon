@@ -128,3 +128,19 @@ databaseChangeLog:
                   RETURN lexicon.fold(regexp_replace(word, '[.[:space:]]'::text, ''::text, 'g'::text));
         - sql:
             sql: CREATE INDEX ix_lexeme_abbreviation_letters ON lexicon.lexeme (language, lexicon.letters((lemma)::text)) WHERE kind = 'abbreviation'
+  - changeSet:
+      id: 20261226-abbreviation-key-without-slash
+      author: almonium
+      comment: >-
+        An abbreviation with a slash is found by its letters too: tm finds t/m and na finds N/A, as usw finds usw.
+        The slash is set aside with the points and the spaces. The index holds what the function gave when each
+        row was written, so it is made again with the new one, in the same transaction.
+      changes:
+        - sql:
+            splitStatements: false
+            sql: |
+              CREATE OR REPLACE FUNCTION lexicon.letters(word text) RETURNS text
+                  LANGUAGE sql IMMUTABLE STRICT PARALLEL SAFE
+                  RETURN lexicon.fold(regexp_replace(word, '[./[:space:]]'::text, ''::text, 'g'::text));
+        - sql:
+            sql: REINDEX INDEX lexicon.ix_lexeme_abbreviation_letters
