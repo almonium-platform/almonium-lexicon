@@ -125,6 +125,11 @@ public class LexiconLookupService {
             }
         }
         if (matches.isEmpty()) {
+            for (Lexeme lexeme : lexemeRepository.findAbbreviationsByLetters(language, normalized)) {
+                matches.put(lexeme, null);
+            }
+        }
+        if (matches.isEmpty()) {
             for (Spelling spelling : spellingStore.find(language, normalized)) {
                 entriesBehind(language, spelling)
                         .forEach(lexeme -> matches.put(lexeme, formNoEntryLists(lexeme, spelling.spelling())));

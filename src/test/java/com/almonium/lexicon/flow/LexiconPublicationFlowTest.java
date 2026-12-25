@@ -739,6 +739,28 @@ class LexiconPublicationFlowTest {
     }
 
     @Test
+    void anAbbreviationIsFoundWithoutItsPointsAndSpacesAndAnOrdinaryWordIsNot() {
+        ObjectNode entry = entry("antenna");
+        entry.put("headword", "e. g.");
+        ObjectNode lexeme = (ObjectNode) entry.get("lexemes").get(0);
+        lexeme.put("lemma", "e. g.").put("kind", "abbreviation");
+        ((ObjectNode) lexeme.get("grammar")).put("read", "Letters");
+        assertThat(publishOne(publication(entry, meta("antenna"))).message()).isNull();
+
+        assertThat(lookup("en", "e. g.").lexemes().getFirst().kind()).isEqualTo("abbreviation");
+        for (String written : List.of("e.g.", "e.g", "eg", "E.G", "e. g")) {
+            assertThat(lookup("en", written).lexemes())
+                    .as(written)
+                    .singleElement()
+                    .satisfies(found -> assertThat(found.lemma()).isEqualTo("e. g."));
+        }
+
+        publishOne(publication("program"));
+        assertThat(reading.entries("en", "pro.gram").getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(reading.entries("en", "pro gram").getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+    }
+
+    @Test
     void aVarietyThatSaysAWordTwoWaysKeepsBothRankedAndInPlace() {
         ObjectNode entry = entry("antenna");
         ArrayNode spoken = (ArrayNode) entry.get("lexemes").get(0).get("pronunciations");

@@ -112,3 +112,19 @@ databaseChangeLog:
             sql: |
               CREATE INDEX ix_pronunciation_lexeme_form ON lexicon.pronunciation (lexeme_form_id) WHERE lexeme_form_id IS NOT NULL;
               CREATE INDEX ix_lexeme_relation_target_lexeme ON lexicon.lexeme_relation (target_lexeme_id) WHERE target_lexeme_id IS NOT NULL;
+  - changeSet:
+      id: 20261225-abbreviation-key
+      author: almonium
+      comment: >-
+        An abbreviation is found by its letters alone: a reader's tap on "usw." in a book sends "usw" and one on
+        "z.B." sends "z.B", so the points and the spaces after them are set aside on both sides, for lexemes of
+        kind abbreviation only (in dem must not find indem).
+      changes:
+        - sql:
+            splitStatements: false
+            sql: |
+              CREATE FUNCTION lexicon.letters(word text) RETURNS text
+                  LANGUAGE sql IMMUTABLE STRICT PARALLEL SAFE
+                  RETURN lexicon.fold(regexp_replace(word, '[.[:space:]]'::text, ''::text, 'g'::text));
+        - sql:
+            sql: CREATE INDEX ix_lexeme_abbreviation_letters ON lexicon.lexeme (language, lexicon.letters((lemma)::text)) WHERE kind = 'abbreviation'
