@@ -16,6 +16,7 @@ import com.almonium.lexicon.repository.SpellingStore;
 import com.almonium.lexicon.repository.SpellingStore.Near;
 import com.almonium.lexicon.repository.SpellingStore.Spelling;
 import com.almonium.lexicon.repository.SuggestionIndexStore;
+import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
@@ -77,6 +78,11 @@ public class LexiconLookupService {
                 || lookup(language, text).isPresent();
     }
 
+    /** The word with its capitals as the reader wrote them, in the form the lemmas are compared in. */
+    private static String asWritten(String text) {
+        return Normalizer.normalize(text.trim(), Normalizer.Form.NFC);
+    }
+
     /** A dictionary page has one exact spelling and does not include matches on forms of other entries. */
     public Optional<LexiconEntryResponse> publishedEntry(String language, String headword) {
         Map<Lexeme, LexemeForm> matches = new LinkedHashMap<>();
@@ -87,7 +93,7 @@ public class LexiconLookupService {
     }
 
     public Optional<LexiconEntryResponse> lookup(String language, String text) {
-        Map<Lexeme, LexemeForm> matches = matchesOf(language, WordNormalizer.normalize(text));
+        Map<Lexeme, LexemeForm> matches = matchesOf(language, WordNormalizer.normalize(text), asWritten(text));
         if (matches.isEmpty()) {
             return Optional.empty();
         }
@@ -95,12 +101,18 @@ public class LexiconLookupService {
                 mapper.toResponse(language, text, matches, clipsOf(matches.keySet()), homophonesOf(matches)));
     }
 
-    /** The lexemes the word leads to, each with the form of it the word is, or null where it names the lexeme. */
-    private Map<Lexeme, LexemeForm> matchesOf(String language, String normalized) {
+    /**
+     * The lexemes the word leads to, each with the form of it the word is, or null where it names the lexeme. Where
+     * capitals alone tell two lexemes apart, the one written as the reader wrote the word is first: US before us for
+     * "US", us before US for "us", and for "Us", which begins a sentence, the word in small letters.
+     */
+    private Map<Lexeme, LexemeForm> matchesOf(String language, String normalized, String written) {
         Map<Lexeme, LexemeForm> matches = new LinkedHashMap<>();
-        for (Lexeme lexeme : lexemeRepository.findByLanguageAndNormalizedWord(language, normalized)) {
-            matches.put(lexeme, null);
-        }
+        lexemeRepository.findByLanguageAndNormalizedWord(language, normalized).stream()
+                .sorted(Comparator.comparingInt(lexeme -> lexeme.getLemma().equals(written)
+                        ? 0
+                        : lexeme.getLemma().equals(normalized) ? 1 : 2))
+                .forEach(lexeme -> matches.put(lexeme, null));
         for (LexemeForm form : formRepository.findByLanguageAndNormalizedFormOrderByPosition(language, normalized)) {
             if (!matches.containsKey(form.getLexeme())) {
                 matches.put(form.getLexeme(), form);
@@ -142,7 +154,8 @@ public class LexiconLookupService {
             matches.putAll(zuInfinitive(language, normalized));
         }
         if (matches.isEmpty() && !awaitsAnEntryOfItsOwn(language, normalized)) {
-            JoinedWords.mainWord(language, normalized).ifPresent(word -> matches.putAll(matchesOf(language, word)));
+            JoinedWords.mainWord(language, normalized)
+                    .ifPresent(word -> matches.putAll(matchesOf(language, word, word)));
         }
         return matches;
     }

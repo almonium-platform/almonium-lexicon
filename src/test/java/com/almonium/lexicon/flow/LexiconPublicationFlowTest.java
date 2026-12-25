@@ -761,6 +761,32 @@ class LexiconPublicationFlowTest {
     }
 
     @Test
+    void ofTwoLexemesThatDifferByTheirCapitalsTheOneWrittenAsTheReaderWroteItIsFirst() {
+        publishOne(publication("antenna"));
+        ObjectNode entry = entry("antenna");
+        entry.put("headword", "ANTENNA");
+        ObjectNode lexeme = (ObjectNode) entry.get("lexemes").get(0);
+        lexeme.put("lemma", "ANTENNA")
+                .put("kind", "abbreviation")
+                .put("id", UUID.randomUUID().toString());
+        lexeme.get("senses")
+                .forEach(sense ->
+                        ((ObjectNode) sense).put("id", UUID.randomUUID().toString()));
+        ((ObjectNode) lexeme.get("grammar")).put("read", "Letters");
+        assertThat(publishOne(publication(entry, meta("antenna"))).message()).isNull();
+
+        assertThat(lookup("en", "ANTENNA").lexemes())
+                .extracting(LexemeView::lemma)
+                .containsExactly("ANTENNA", "antenna");
+        for (String written : List.of("antenna", "Antenna")) {
+            assertThat(lookup("en", written).lexemes())
+                    .as(written)
+                    .extracting(LexemeView::lemma)
+                    .containsExactly("antenna", "ANTENNA");
+        }
+    }
+
+    @Test
     void aVarietyThatSaysAWordTwoWaysKeepsBothRankedAndInPlace() {
         ObjectNode entry = entry("antenna");
         ArrayNode spoken = (ArrayNode) entry.get("lexemes").get(0).get("pronunciations");
