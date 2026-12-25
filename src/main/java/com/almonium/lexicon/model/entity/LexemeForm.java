@@ -63,6 +63,9 @@ public class LexemeForm {
     String notation;
     String note;
 
-    /** "mainly", "often" or "sometimes" for a form used beside another of the same features; null otherwise. */
+    /**
+     * "mainly", "often" or "sometimes" for a form used beside another of the same features, "rarely" for one hardly
+     * met; null otherwise.
+     */
     String frequency;
 }

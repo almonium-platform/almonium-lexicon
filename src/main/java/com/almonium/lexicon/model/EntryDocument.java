@@ -88,7 +88,8 @@ public record EntryDocument(
 
     /**
      * {@code frequency} "mainly", "often" or "sometimes" for a form used beside another of the same features (the
-     * plural a word usually takes, beside the one it sometimes takes); null for a form that is simply the form.
+     * plural a word usually takes, beside the one it sometimes takes), "rarely" for a form that can be made but is
+     * hardly met, also where it is the only one; null for a form that is simply the form.
      */
     public record FormDocument(
             String form,

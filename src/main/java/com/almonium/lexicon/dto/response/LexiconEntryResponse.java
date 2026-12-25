@@ -46,8 +46,8 @@ public record LexiconEntryResponse(String language, String text, List<LexemeView
     /**
      * {@code varieties} and {@code senseKeys} say which varieties use the form and which senses it belongs to, null
      * for all of them; {@code reading} is how it is read in {@code notation}, {@code note} where it is used.
-     * {@code frequency} is "mainly", "often" or "sometimes" for a form used beside another of the same features, null
-     * for a form that is simply the form.
+     * {@code frequency} is "mainly", "often" or "sometimes" for a form used beside another of the same features,
+     * "rarely" for a form that can be made but is hardly met, null for a form that is simply the form.
      */
     public record FormView(
             UUID id,
