@@ -17,4 +17,17 @@ public interface LexemeFormRepository extends JpaRepository<LexemeForm, UUID> {
             order by f.position
             """)
     List<LexemeForm> findByLanguageAndFoldedForm(@Param("language") String language, @Param("text") String text);
+
+    /**
+     * The forms of abbreviations that are the reader's word once the points and the spaces are set aside: гг finds
+     * гг., the plural of г., and pp finds pp. A tap in a book sends the word without its last point.
+     */
+    @Query(nativeQuery = true, value = """
+            select f.* from lexicon.lexeme_form f
+            join lexicon.lexeme l on l.id = f.lexeme_id
+            where l.language = :language and l.kind = 'abbreviation'
+              and lexicon.letters(f.normalized_form) = lexicon.letters(:text)
+            order by f.position
+            """)
+    List<LexemeForm> findAbbreviationFormsByLetters(@Param("language") String language, @Param("text") String text);
 }

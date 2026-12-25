@@ -140,6 +140,9 @@ public class LexiconLookupService {
             for (Lexeme lexeme : lexemeRepository.findAbbreviationsByLetters(language, normalized)) {
                 matches.put(lexeme, null);
             }
+            for (LexemeForm form : formRepository.findAbbreviationFormsByLetters(language, normalized)) {
+                matches.putIfAbsent(form.getLexeme(), form);
+            }
         }
         if (matches.isEmpty()) {
             for (Spelling spelling : spellingStore.find(language, normalized)) {

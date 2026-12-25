@@ -745,10 +745,19 @@ class LexiconPublicationFlowTest {
         ObjectNode lexeme = (ObjectNode) entry.get("lexemes").get(0);
         lexeme.put("lemma", "e. g.").put("kind", "abbreviation");
         ((ObjectNode) lexeme.get("grammar")).put("read", "Letters");
+        ((ObjectNode) lexeme.get("forms").get(0)).put("form", "ee. gg.");
         assertThat(publishOne(publication(entry, meta("antenna"))).message()).isNull();
 
         assertThat(lookup("en", "e. g.").lexemes().getFirst().kind()).isEqualTo("abbreviation");
         for (String written : List.of("e.g.", "e.g", "eg", "E.G", "e. g")) {
+            assertThat(lookup("en", written).lexemes())
+                    .as(written)
+                    .singleElement()
+                    .satisfies(found -> assertThat(found.lemma()).isEqualTo("e. g."));
+        }
+
+        assertThat(lookup("en", "ee. gg.").lexemes().getFirst().lemma()).isEqualTo("e. g.");
+        for (String written : List.of("ee.gg", "eegg", "ee. gg")) {
             assertThat(lookup("en", written).lexemes())
                     .as(written)
                     .singleElement()
