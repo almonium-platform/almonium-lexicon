@@ -30,7 +30,7 @@
   },
   "reject": {
    "type": "string",
-   "description": "Set, with lexemes empty, when the headword is not a lemma: an inflected form, an abbreviation, a foreign word, a misspelling, a pre-reform spelling (name the lemma)."
+   "description": "Set, with lexemes empty, when the headword is not a lemma: an inflected form, a foreign word, a misspelling, a pre-reform spelling (name the lemma), an abbreviation offered without its points or capitals (name how it is written)."
   },
   "schema": {
    "const": "4"
