@@ -72,6 +72,15 @@ public class LexiconLookupService {
     private static final Set<String> WRITABLE_AS_IT_IS = Set.of("marginal", "alternative");
     private static final String ABBREVIATION = "abbreviation";
 
+    /** Letters and the point after them, up to four times, with at most a space between: bzgl., z. Hd., S.p.A. */
+    private static final Pattern PARTS_WITH_POINTS = Pattern.compile("^(?:\\p{L}{1,6}\\.[ \\u00a0]?){1,4}$");
+
+    /** Letters on both sides of a slash, or before one: km/h, w/o, c/ */
+    private static final Pattern LETTERS_AROUND_A_SLASH = Pattern.compile("^\\p{L}{1,4}/\\p{L}{0,4}$");
+
+    /** A few letters and nothing else, as a tap in a book sends an abbreviation: without its point. */
+    private static final Pattern A_FEW_LETTERS = Pattern.compile("^\\p{L}{1,6}$");
+
     /** One word and the point after it: No., Art., в. */
     private static final Pattern A_WORD_AND_A_POINT = Pattern.compile("^\\p{L}+\\.$");
 
@@ -359,9 +368,73 @@ public class LexiconLookupService {
                 && WRITER_LANGUAGES.contains(language)) {
             return new LexiconMiss(miss.kind(), miss.word(), miss.suggestions(), LexiconMiss.Generation.ON_DEMAND);
         }
+        Optional<LexiconMiss> abbreviation = anAbbreviationToWrite(language, asWritten(text), miss);
+        if (abbreviation.isPresent()) {
+            return abbreviation.get();
+        }
         return candidate.isPresent()
                 ? new LexiconMiss(miss.kind(), miss.word(), miss.suggestions(), miss.generation(), true)
                 : miss;
+    }
+
+    /**
+     * An abbreviation no list of headwords holds can be asked for, in the languages the writers take requests in
+     * (the owner, 26 December 2026). The index of spellings calls an abbreviation and a misspelling by one name, so
+     * what tells them apart is how the text is written:
+     *
+     * <ul>
+     *   <li>with its points (bzgl., z. Hd.) or around a slash (km/h) it is an abbreviation: no misspelling is
+     *       written so. Where the index has the spelling it is a word not written yet; where it does not, the miss
+     *       stays "no word we know of", since a reader can type anything with a point after it. Either way the
+     *       entry is written under the reader's own writing of it. One part that the index does not have, after a
+     *       word it does have, is that word before a full stop (Hause.) and is left alone;
+     *   <li>a few letters that the index has with a point after them (a tap in a book sends bzgl for bzgl.) are
+     *       that abbreviation, and the entry is written under the spelling with the point;
+     *   <li>a few letters the index calls a shortening and has no other way (thx, govt, but also recieve) may be
+     *       either. The miss keeps its name and its near spellings, and the reader, who sees the word in its
+     *       sentence, may ask for the entry; the writer refuses a misspelling.
+     * </ul>
+     */
+    private Optional<LexiconMiss> anAbbreviationToWrite(String language, String written, LexiconMiss miss) {
+        boolean undecided = miss.kind() == LexiconMissKind.SHORTENED_OR_MISSPELLED
+                || miss.kind() == LexiconMissKind.UNKNOWN
+                || miss.kind() == LexiconMissKind.NOT_WRITTEN;
+        if (!WRITER_LANGUAGES.contains(language) || miss.generation() != null || !undecided) {
+            return Optional.empty();
+        }
+        String word = miss.word() == null ? written : miss.word();
+        LexiconMissKind shaped =
+                miss.kind() == LexiconMissKind.UNKNOWN ? LexiconMissKind.UNKNOWN : LexiconMissKind.NOT_WRITTEN;
+        List<LexiconSuggestion> near = shaped == LexiconMissKind.UNKNOWN ? miss.suggestions() : List.of();
+        if (LETTERS_AROUND_A_SLASH.matcher(written).matches()) {
+            return Optional.of(toWrite(shaped, word, near));
+        }
+        if (PARTS_WITH_POINTS.matcher(written).matches()) {
+            boolean aWordBeforeAFullStop = miss.kind() == LexiconMissKind.UNKNOWN
+                    && A_WORD_AND_A_POINT.matcher(written).matches()
+                    && inTheIndex(language, written.substring(0, written.length() - 1));
+            return aWordBeforeAFullStop ? Optional.empty() : Optional.of(toWrite(shaped, word, near));
+        }
+        if (A_FEW_LETTERS.matcher(written).matches() && miss.kind() != LexiconMissKind.NOT_WRITTEN) {
+            if (inTheIndex(language, written + ".")) {
+                return Optional.of(toWrite(LexiconMissKind.NOT_WRITTEN, written + ".", List.of()));
+            }
+            if (miss.kind() == LexiconMissKind.SHORTENED_OR_MISSPELLED) {
+                return Optional.of(toWrite(miss.kind(), written, miss.suggestions()));
+            }
+        }
+        return Optional.empty();
+    }
+
+    private static LexiconMiss toWrite(LexiconMissKind kind, String word, List<LexiconSuggestion> suggestions) {
+        return new LexiconMiss(kind, word, suggestions, LexiconMiss.Generation.ON_DEMAND);
+    }
+
+    /** Whether the index of spellings has exactly this spelling, whatever it calls it. */
+    private boolean inTheIndex(String language, String spelling) {
+        String normalized = WordNormalizer.normalize(spelling);
+        return spellingStore.find(language, normalized).stream()
+                .anyMatch(found -> found.spelling().equals(normalized));
     }
 
     private LexiconMiss explainSpelling(String language, String normalized) {

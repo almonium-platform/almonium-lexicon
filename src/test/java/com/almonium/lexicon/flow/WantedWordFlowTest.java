@@ -9,7 +9,9 @@ import com.almonium.lexicon.config.PostgresContainer;
 import com.almonium.lexicon.controller.internal.LexiconPublicationController;
 import com.almonium.lexicon.controller.internal.SpellingIndexController;
 import com.almonium.lexicon.controller.internal.WantedWordController;
+import com.almonium.lexicon.dto.response.LexiconMiss;
 import com.almonium.lexicon.dto.response.Wanted;
+import com.almonium.lexicon.model.enums.LexiconMissKind;
 import com.almonium.lexicon.model.enums.WantedState;
 import com.almonium.lexicon.repository.WantedWordStore.Taken;
 import com.almonium.lexicon.service.LexiconLookupService;
@@ -91,7 +93,9 @@ class WantedWordFlowTest {
                 row("program", "program", "L", List.of(), null),
                 row("doomscroll", "doomscroll", "L", List.of(), null),
                 row("david", "David", "LMN", List.of(), "name"),
-                row("progarm", null, "X", List.of(), "shortened"));
+                row("progarm", null, "X", List.of(), "shortened"),
+                row("thx", null, "X", List.of(), "shortened"),
+                row("approx.", null, "X", List.of(), "shortened"));
     }
 
     @Test
@@ -153,6 +157,53 @@ class WantedWordFlowTest {
         byte[] body = objectMapper.writeValueAsBytes(new WantedWordController.Draft(claim, sequence, senses));
         long timestamp = Instant.now().getEpochSecond();
         return writer.draft(timestamp, sign(timestamp, body), body).recorded();
+    }
+
+    @Test
+    void anAbbreviationNoListHoldsCanBeAskedForByAReader() {
+        // written with its point it is an abbreviation: a word not written yet, under the reader's own writing
+        assertThat(dictionary.explain("en", "Approx."))
+                .extracting(LexiconMiss::kind, LexiconMiss::word, LexiconMiss::generation)
+                .containsExactly(LexiconMissKind.NOT_WRITTEN, "Approx.", LexiconMiss.Generation.ON_DEMAND);
+        // a tap in a book sends it without the point: the entry is written under the spelling that has it
+        assertThat(dictionary.explain("en", "approx"))
+                .extracting(LexiconMiss::kind, LexiconMiss::word, LexiconMiss::generation)
+                .containsExactly(LexiconMissKind.NOT_WRITTEN, "approx.", LexiconMiss.Generation.ON_DEMAND);
+        // a few letters the index calls a shortening may be a misspelling: the miss keeps its name, and may be asked
+        // for
+        assertThat(dictionary.explain("en", "thx"))
+                .extracting(LexiconMiss::kind, LexiconMiss::word, LexiconMiss::generation)
+                .containsExactly(LexiconMissKind.SHORTENED_OR_MISSPELLED, "thx", LexiconMiss.Generation.ON_DEMAND);
+        // what the index does not hold stays a word nothing knows, and may be asked for when it is written as an
+        // abbreviation is
+        assertThat(dictionary.explain("en", "km/h"))
+                .extracting(LexiconMiss::kind, LexiconMiss::word, LexiconMiss::generation)
+                .containsExactly(LexiconMissKind.UNKNOWN, "km/h", LexiconMiss.Generation.ON_DEMAND);
+        assertThat(dictionary.explain("en", "z. Hd."))
+                .extracting(LexiconMiss::kind, LexiconMiss::word, LexiconMiss::generation)
+                .containsExactly(LexiconMissKind.UNKNOWN, "z. Hd.", LexiconMiss.Generation.ON_DEMAND);
+        // a word before a full stop is no abbreviation, and neither is what nothing knows
+        assertThat(dictionary.explain("en", "antenna.").generation()).isNull();
+        assertThat(dictionary.explain("en", "qqqzz").generation()).isNull();
+        // no writer takes a request in a language without one
+        assertThat(dictionary.explain("ja", "km/h").generation()).isNull();
+
+        // a lookup alone asks for none of them; a reader's request does, and its state can be read after
+        assertThat(dictionary.want("en", "approx").state()).isEqualTo(WantedState.NOT_WANTED);
+        assertThat(dictionary.want("en", "thx").state()).isEqualTo(WantedState.NOT_WANTED);
+        assertThat(rows()).isEmpty();
+        assertThat(dictionary.requestEntry("en", "approx"))
+                .extracting(Wanted::word, Wanted::state)
+                .containsExactly("approx.", WantedState.QUEUED);
+        assertThat(dictionary.requestEntry("en", "thx"))
+                .extracting(Wanted::word, Wanted::state)
+                .containsExactly("thx", WantedState.QUEUED);
+        assertThat(dictionary.awaited("en", "thx", 0).state()).isEqualTo(WantedState.QUEUED);
+        assertThat(dictionary.requestEntry("en", "km/h"))
+                .extracting(Wanted::word, Wanted::state)
+                .containsExactly("km/h", WantedState.QUEUED);
+        assertThat(dictionary.awaited("en", "km/h", 0).state()).isEqualTo(WantedState.QUEUED);
+        assertThat(dictionary.awaited("en", "approx", 0).word()).isEqualTo("approx.");
     }
 
     @Test

@@ -2,7 +2,6 @@ package com.almonium.lexicon.service;
 
 import com.almonium.lexicon.dto.response.LexiconMiss;
 import com.almonium.lexicon.dto.response.Wanted;
-import com.almonium.lexicon.model.enums.LexiconMissKind;
 import com.almonium.lexicon.model.enums.WantedState;
 import com.almonium.lexicon.repository.WantedWordStore;
 import com.almonium.lexicon.repository.WantedWordStore.Taken;
@@ -76,7 +75,8 @@ public class WantedWords {
             return new Wanted(text, WantedState.WRITTEN);
         }
         LexiconMiss miss = lookup.explain(language, text);
-        if (miss.kind() != LexiconMissKind.NOT_WRITTEN || miss.word() == null) {
+        // a word to write, or an abbreviation a reader may ask for, has the word its entry would be written under
+        if (miss.word() == null) {
             return new Wanted(null, WantedState.NOT_WANTED);
         }
         String word = miss.word();
