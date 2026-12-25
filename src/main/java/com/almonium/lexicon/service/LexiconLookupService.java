@@ -66,7 +66,13 @@ public class LexiconLookupService {
     /** From this length on a word may be two edits from what was meant, below it one. */
     private static final int TWO_EDITS_FROM = 6;
 
-    private static final Set<String> WRITER_LANGUAGES = Set.of("de", "en", "es", "fr", "it", "pt");
+    /**
+     * The languages a member may ask for an entry in: those the studio's writers write (its
+     * {@code prompting.TARGET_LANGUAGES}). The second six since 26 December 2026, on the owner's word.
+     */
+    private static final Set<String> WRITER_LANGUAGES =
+            Set.of("de", "en", "es", "fr", "it", "pt", "nl", "pl", "ru", "sv", "tr", "uk");
+
     private static final int SUGGESTIONS = 3;
     private static final String VERB = "VERB";
     private static final Set<String> WRITABLE_AS_IT_IS = Set.of("marginal", "alternative");

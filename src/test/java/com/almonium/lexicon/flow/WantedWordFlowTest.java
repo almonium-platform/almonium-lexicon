@@ -187,6 +187,12 @@ class WantedWordFlowTest {
         assertThat(dictionary.explain("en", "qqqzz").generation()).isNull();
         // no writer takes a request in a language without one
         assertThat(dictionary.explain("ja", "km/h").generation()).isNull();
+        // and one does in each language the studio writes, the second six among them
+        for (String language : List.of("ru", "uk", "pl", "nl", "sv", "tr")) {
+            assertThat(dictionary.explain(language, "km/h").generation())
+                    .as(language)
+                    .isEqualTo(LexiconMiss.Generation.ON_DEMAND);
+        }
 
         // a lookup alone asks for none of them; a reader's request does, and its state can be read after
         assertThat(dictionary.want("en", "approx").state()).isEqualTo(WantedState.NOT_WANTED);
