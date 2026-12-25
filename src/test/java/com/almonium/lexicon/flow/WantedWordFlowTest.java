@@ -83,7 +83,7 @@ class WantedWordFlowTest {
                 insert into lexicon.suggestion_word(language, normalized, headword, approved)
                 values ('en','antenna','antenna',true), ('en','program','program',true),
                        ('en','doomscroll','doomscroll',true), ('en','antennas','antennas',false),
-                       ('en','look up','look up',true)
+                       ('en','look up','look up',true), ('en','and/or','and/or',true)
                 """);
         index(
                 row("antenna", "antenna", "L", List.of(), null),
@@ -102,6 +102,8 @@ class WantedWordFlowTest {
         assertThat(dictionary.requestEntry("en", "antennas").word()).isEqualTo("antenna");
         assertThat(dictionary.recognizes("en", "Look Up")).isTrue();
         assertThat(dictionary.recognizes("en", "look u")).isFalse();
+        // a listed headword with a slash has no entry and no writer takes it: a reader's tap opens the word
+        assertThat(dictionary.recognizes("en", "and/or")).isFalse();
         assertThat(dictionary.want("en", "LOOK UP").word()).isEqualTo("look up");
     }
 

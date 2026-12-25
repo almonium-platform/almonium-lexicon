@@ -85,12 +85,17 @@ public class LexiconLookupService {
 
     /**
      * Whether the dictionary knows the text. A word with a point after it, where the word alone names an entry, is
-     * known only as an abbreviation written so: a reader's tap on "no" before a full stop is not a tap on No.
+     * known only as an abbreviation written so: a reader's tap on "no" before a full stop is not a tap on No. A text
+     * with a slash is known only by its entry (c/o, N/A): the list of headwords holds and/or and he/she, which no
+     * writer takes a request for, and a tap on "and" there should open and.
      */
     public boolean recognizes(String language, String text) {
         Optional<WordAndPoint> found = wordAndPoint(language, asWritten(text));
         if (found.isPresent()) {
             return !found.get().abbreviations().isEmpty();
+        }
+        if (text.indexOf('/') >= 0) {
+            return lookup(language, text).isPresent();
         }
         return suggestionIndex.exact(language, WordNormalizer.normalize(text)).isPresent()
                 || lookup(language, text).isPresent();
