@@ -26,6 +26,7 @@ import com.almonium.lexicon.model.ClipObjectKey;
 import com.almonium.lexicon.model.RegionScope;
 import com.almonium.lexicon.repository.SenseCandidateStore;
 import com.almonium.lexicon.repository.SenseCandidateStore.SenseCandidate;
+import com.almonium.lexicon.service.LexiconLookupService;
 import com.almonium.lexicon.service.SenseVersions;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -99,6 +100,9 @@ class LexiconPublicationFlowTest {
 
     @Autowired
     SenseCandidateStore senseCandidates;
+
+    @Autowired
+    LexiconLookupService lookups;
 
     @BeforeEach
     void emptyLexicon() {
@@ -793,6 +797,51 @@ class LexiconPublicationFlowTest {
                     .extracting(LexemeView::lemma)
                     .containsExactly("antenna", "ANTENNA");
         }
+    }
+
+    @Test
+    void aWordWithAPointThatIsAlsoAnAbbreviationShowsTheWordAndThenTheAbbreviation() {
+        publishOne(publication("antenna"));
+        publishOne(publication("program"));
+        publishOne(publication(abbreviation("antenna."), meta("antenna")));
+        publishOne(publication(abbreviation("Program."), meta("antenna")));
+
+        // the point may end the sentence or belong to the abbreviation: the word first, the abbreviation after it
+        for (String written : List.of("antenna.", "Antenna.")) {
+            assertThat(lookup("en", written).lexemes())
+                    .as(written)
+                    .extracting(LexemeView::lemma)
+                    .containsExactly("antenna", "antenna.");
+            assertThat(lookups.recognizes("en", written)).as(written).isTrue();
+        }
+        assertThat(lookup("en", "Program.").lexemes())
+                .extracting(LexemeView::lemma)
+                .containsExactly("program", "program", "Program.");
+        assertThat(lookups.recognizes("en", "Program.")).isTrue();
+
+        // an abbreviation written with a capital is not meant by small letters before a full stop
+        assertThat(lookups.recognizes("en", "program.")).isFalse();
+        // and the word without the point is the word alone
+        assertThat(lookup("en", "antenna").lexemes())
+                .extracting(LexemeView::lemma)
+                .containsExactly("antenna");
+        // a point after a word that is no abbreviation is nothing to open
+        assertThat(lookups.recognizes("en", "antennae.")).isFalse();
+    }
+
+    /** The antenna fixture as an abbreviation of its own, written as given. */
+    private ObjectNode abbreviation(String written) {
+        ObjectNode entry = entry("antenna");
+        entry.put("headword", written);
+        ObjectNode lexeme = (ObjectNode) entry.get("lexemes").get(0);
+        lexeme.put("lemma", written)
+                .put("kind", "abbreviation")
+                .put("id", UUID.randomUUID().toString());
+        lexeme.get("senses")
+                .forEach(sense ->
+                        ((ObjectNode) sense).put("id", UUID.randomUUID().toString()));
+        ((ObjectNode) lexeme.get("grammar")).put("read", "Full");
+        return entry;
     }
 
     @Test

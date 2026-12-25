@@ -22,10 +22,12 @@ import java.util.Collection;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
@@ -42,6 +44,10 @@ import org.springframework.transaction.annotation.Transactional;
  * written as one: a German infinitive around its zu, a French or Italian word behind an apostrophe
  * ({@link JoinedWords}). When all of that finds nothing, {@link #explain} says what the word is: one not written yet,
  * a name, a misspelling.
+ *
+ * <p>One text leads to two things at once: a word with a point after it, where the word names an entry and an
+ * abbreviation is written exactly so (No., Art., в.). The point may end the sentence or belong to the abbreviation,
+ * and the page does not say which, so the word comes first and the abbreviation after it ({@link #wordAndPoint}).
  */
 @Service
 @RequiredArgsConstructor
@@ -64,6 +70,10 @@ public class LexiconLookupService {
     private static final int SUGGESTIONS = 3;
     private static final String VERB = "VERB";
     private static final Set<String> WRITABLE_AS_IT_IS = Set.of("marginal", "alternative");
+    private static final String ABBREVIATION = "abbreviation";
+
+    /** One word and the point after it: No., Art., в. */
+    private static final Pattern A_WORD_AND_A_POINT = Pattern.compile("^\\p{L}+\\.$");
 
     private final LexemeRepository lexemeRepository;
     private final LexemeFormRepository formRepository;
@@ -73,9 +83,47 @@ public class LexiconLookupService {
 
     private final LexiconEntryMapper mapper;
 
+    /**
+     * Whether the dictionary knows the text. A word with a point after it, where the word alone names an entry, is
+     * known only as an abbreviation written so: a reader's tap on "no" before a full stop is not a tap on No.
+     */
     public boolean recognizes(String language, String text) {
+        Optional<WordAndPoint> found = wordAndPoint(language, asWritten(text));
+        if (found.isPresent()) {
+            return !found.get().abbreviations().isEmpty();
+        }
         return suggestionIndex.exact(language, WordNormalizer.normalize(text)).isPresent()
                 || lookup(language, text).isPresent();
+    }
+
+    /** What a word names and the abbreviations written as the word with its point. */
+    private record WordAndPoint(Map<Lexeme, LexemeForm> word, List<Lexeme> abbreviations) {}
+
+    /**
+     * For a word with a point after it whose word alone names an entry: what the word names, and the abbreviations
+     * written as the text is, capitals included. An abbreviation in small letters also stands for a text that
+     * begins with a capital, as at the head of a sentence or a caption (fig. for "Fig. 3"); one written with a
+     * capital is not meant by small letters ("no." is not No.). Empty for any other text, and where the word alone
+     * names nothing: Dr. and etc. are found as they always were.
+     */
+    private Optional<WordAndPoint> wordAndPoint(String language, String written) {
+        if (!A_WORD_AND_A_POINT.matcher(written).matches()) {
+            return Optional.empty();
+        }
+        String word = written.substring(0, written.length() - 1);
+        Map<Lexeme, LexemeForm> named = named(language, WordNormalizer.normalize(word), word);
+        if (named.isEmpty()) {
+            return Optional.empty();
+        }
+        int first = written.offsetByCodePoints(0, 1);
+        String inSmallLetters = written.substring(0, first).toLowerCase(Locale.ROOT) + written.substring(first);
+        List<Lexeme> abbreviations =
+                lexemeRepository.findByLanguageAndNormalizedWord(language, WordNormalizer.normalize(written)).stream()
+                        .filter(lexeme -> ABBREVIATION.equals(lexeme.getKind()))
+                        .filter(lexeme -> lexeme.getLemma().equals(written)
+                                || lexeme.getLemma().equals(inSmallLetters))
+                        .toList();
+        return Optional.of(new WordAndPoint(named, abbreviations));
     }
 
     /** The word with its capitals as the reader wrote them, in the form the lemmas are compared in. */
@@ -93,7 +141,15 @@ public class LexiconLookupService {
     }
 
     public Optional<LexiconEntryResponse> lookup(String language, String text) {
-        Map<Lexeme, LexemeForm> matches = matchesOf(language, WordNormalizer.normalize(text), asWritten(text));
+        String written = asWritten(text);
+        Map<Lexeme, LexemeForm> matches = wordAndPoint(language, written)
+                .filter(found -> !found.abbreviations().isEmpty())
+                .map(found -> {
+                    Map<Lexeme, LexemeForm> both = new LinkedHashMap<>(found.word());
+                    found.abbreviations().forEach(lexeme -> both.putIfAbsent(lexeme, null));
+                    return both;
+                })
+                .orElseGet(() -> matchesOf(language, WordNormalizer.normalize(text), written));
         if (matches.isEmpty()) {
             return Optional.empty();
         }
@@ -107,22 +163,7 @@ public class LexiconLookupService {
      * "US", us before US for "us", and for "Us", which begins a sentence, the word in small letters.
      */
     private Map<Lexeme, LexemeForm> matchesOf(String language, String normalized, String written) {
-        Map<Lexeme, LexemeForm> matches = new LinkedHashMap<>();
-        lexemeRepository.findByLanguageAndNormalizedWord(language, normalized).stream()
-                .sorted(Comparator.comparingInt(lexeme -> lexeme.getLemma().equals(written)
-                        ? 0
-                        : lexeme.getLemma().equals(normalized) ? 1 : 2))
-                .forEach(lexeme -> matches.put(lexeme, null));
-        for (LexemeForm form : formRepository.findByLanguageAndNormalizedFormOrderByPosition(language, normalized)) {
-            if (!matches.containsKey(form.getLexeme())) {
-                matches.put(form.getLexeme(), form);
-            }
-        }
-        if (!matches.isEmpty()
-                && !matches.containsValue(null)
-                && matches.keySet().stream().noneMatch(lexeme -> CLOSED_CLASSES.contains(lexeme.getPos()))) {
-            alsoTheFormsNoEntryLists(language, normalized, matches);
-        }
+        Map<Lexeme, LexemeForm> matches = named(language, normalized, written);
         if (matches.isEmpty()) {
             for (Lexeme lexeme : lexemeRepository.findByLanguageAndAlias(language, normalized)) {
                 matches.put(lexeme, null);
@@ -159,6 +200,30 @@ public class LexiconLookupService {
         if (matches.isEmpty() && !awaitsAnEntryOfItsOwn(language, normalized)) {
             JoinedWords.mainWord(language, normalized)
                     .ifPresent(word -> matches.putAll(matchesOf(language, word, word)));
+        }
+        return matches;
+    }
+
+    /**
+     * What the word names without a second guess: its lexemes by headword or lemma, then those it is a listed form
+     * of, and the forms no entry lists beside them.
+     */
+    private Map<Lexeme, LexemeForm> named(String language, String normalized, String written) {
+        Map<Lexeme, LexemeForm> matches = new LinkedHashMap<>();
+        lexemeRepository.findByLanguageAndNormalizedWord(language, normalized).stream()
+                .sorted(Comparator.comparingInt(lexeme -> lexeme.getLemma().equals(written)
+                        ? 0
+                        : lexeme.getLemma().equals(normalized) ? 1 : 2))
+                .forEach(lexeme -> matches.put(lexeme, null));
+        for (LexemeForm form : formRepository.findByLanguageAndNormalizedFormOrderByPosition(language, normalized)) {
+            if (!matches.containsKey(form.getLexeme())) {
+                matches.put(form.getLexeme(), form);
+            }
+        }
+        if (!matches.isEmpty()
+                && !matches.containsValue(null)
+                && matches.keySet().stream().noneMatch(lexeme -> CLOSED_CLASSES.contains(lexeme.getPos()))) {
+            alsoTheFormsNoEntryLists(language, normalized, matches);
         }
         return matches;
     }
