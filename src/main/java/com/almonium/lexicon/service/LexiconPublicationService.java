@@ -348,16 +348,23 @@ public class LexiconPublicationService {
         sense.setStandardAlternative(document.standardAlternative());
         sense.setRegions(document.scopes());
         sense.setCited(document.from() == null || document.from().isEmpty() ? null : List.copyOf(document.from()));
+        Map<String, String> noWord = new LinkedHashMap<>();
         document.translations().forEach((language, translations) -> {
-            for (int place = 0; place < translations.size(); place++) {
+            int rank = 0;
+            for (EntryDocument.TranslationDocument translation : translations) {
+                if (translation.text() == null) {
+                    noWord.putIfAbsent(language, translation.noWord());
+                    continue;
+                }
                 SenseGloss gloss = new SenseGloss();
                 gloss.setFluentLanguage(language);
-                gloss.setGloss(translations.get(place).text());
-                gloss.setUsedWhen(translations.get(place).when());
-                gloss.setRank(place + 1);
+                gloss.setGloss(translation.text());
+                gloss.setUsedWhen(translation.when());
+                gloss.setRank(++rank);
                 sense.addGloss(gloss);
             }
         });
+        sense.setNoWord(noWord.isEmpty() ? null : noWord);
         SenseExample example = new SenseExample();
         example.setText(document.example());
         example.setOrigin(SenseExample.GENERATED);

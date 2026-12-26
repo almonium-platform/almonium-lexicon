@@ -431,6 +431,7 @@ class LexiconPublicationFlowTest {
                 .extracting(GlossView::text)
                 .containsExactly("антена");
         assertThat(senses.get(1).glosses()).isEmpty();
+        assertThat(senses.getFirst().noWord()).isEmpty();
 
         // a sense reworded loses its translations in the entry's file, and the dictionary follows the entry
         radio.remove("translations");
@@ -444,6 +445,35 @@ class LexiconPublicationFlowTest {
                         .getFirst()
                         .glosses())
                 .isEmpty();
+    }
+
+    @Test
+    void aLanguageWithNoWordForASenseSaysWhatItDoesInsteadApartFromItsGlosses() {
+        ObjectNode entry = entry("antenna");
+        ObjectNode radio =
+                (ObjectNode) entry.get("lexemes").get(0).get("senses").get(0);
+        ObjectNode translations = radio.putObject("translations");
+        translations.putArray("uk").addObject().put("no_word", "не перекладається");
+        ArrayNode german = translations.putArray("de");
+        german.addObject().put("no_word", "Dativ, ohne Präposition");
+        german.addObject().put("text", "zu").put("when", "Richtung");
+
+        assertThat(publishBatch(publication(entry, meta("antenna"))))
+                .extracting(EntryPublicationResult::message)
+                .containsOnlyNulls();
+
+        SenseView sense = lookup("en", "antenna").lexemes().getFirst().senses().getFirst();
+        assertThat(sense.noWord()).isEqualTo(Map.of("uk", "не перекладається", "de", "Dativ, ohne Präposition"));
+        assertThat(sense.glosses().keySet()).containsExactly("de");
+        assertThat(sense.glosses().get("de"))
+                .extracting(GlossView::text, GlossView::when)
+                .containsExactly(tuple("zu", "Richtung"));
+
+        // an item says a word or says there is none, never both
+        ((ObjectNode) german.get(0)).put("text", "zu");
+        assertThat(publishBatch(publication(entry, meta("antenna"))))
+                .extracting(EntryPublicationResult::message)
+                .doesNotContainNull();
     }
 
     @Test

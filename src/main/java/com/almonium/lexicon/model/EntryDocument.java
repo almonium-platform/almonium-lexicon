@@ -126,8 +126,12 @@ public record EntryDocument(
     /**
      * What a bilingual dictionary would print for a sense in one language a reader knows; {@code when} says, in that
      * language, when this translation is the one to use, where the translations of the sense are not interchangeable.
+     * An item with {@code noWord} and no text says the language has no word for the sense, and what it does instead.
      */
-    public record TranslationDocument(String text, String when) {}
+    public record TranslationDocument(
+            String text,
+            String when,
+            @JsonProperty("no_word") String noWord) {}
 
     public record SenseDocument(
             UUID id,

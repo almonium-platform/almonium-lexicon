@@ -91,6 +91,13 @@ public class Sense {
     @JdbcTypeCode(SqlTypes.JSON)
     List<RegionScope> regions;
 
+    /**
+     * The languages that have no word for this sense, each with what it does instead, in that language (uk:
+     * "передається родовим відмінком"). Kept apart from the glosses, which are words.
+     */
+    @JdbcTypeCode(SqlTypes.JSON)
+    Map<String, String> noWord;
+
     /** The evidence senses the writer said this one covers ("1.2"), which is how a rewrite is matched to it. */
     @JdbcTypeCode(SqlTypes.JSON)
     List<String> cited;

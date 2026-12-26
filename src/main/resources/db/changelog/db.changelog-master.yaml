@@ -169,3 +169,13 @@ databaseChangeLog:
       changes:
         - sql:
             sql: ALTER TABLE lexicon.sense_gloss ADD COLUMN used_when text
+  - changeSet:
+      id: 20261226-sense-no-word
+      author: almonium
+      comment: >-
+        A language may have no word for a sense (an article, a case, an auxiliary): the entry then says what the
+        language does instead, in that language. Kept on the sense by language, apart from the glosses, which
+        other questions read as words.
+      changes:
+        - sql:
+            sql: ALTER TABLE lexicon.sense ADD COLUMN no_word jsonb

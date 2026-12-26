@@ -124,7 +124,8 @@ public record LexiconEntryResponse(String language, String text, List<LexemeView
             List<RegionScope> regions,
             Map<String, List<GlossView>> glosses,
             List<ExampleView> examples,
-            List<CueView> cues) {}
+            List<CueView> cues,
+            Map<String, String> noWord) {}
 
     /** {@code when}: in the reader's language, when this translation is the one to use; null for most. */
     public record GlossView(String text, Boolean exact, String collidesWith, String when) {}

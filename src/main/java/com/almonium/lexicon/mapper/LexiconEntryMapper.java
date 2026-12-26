@@ -172,7 +172,8 @@ public class LexiconEntryMapper {
                 sense.getRegions(),
                 glosses,
                 sense.getExamples().stream().map(this::toView).toList(),
-                sense.getCues().stream().map(this::toView).toList());
+                sense.getCues().stream().map(this::toView).toList(),
+                sense.getNoWord() == null ? Map.of() : sense.getNoWord());
     }
 
     private ExampleView toView(SenseExample example) {
