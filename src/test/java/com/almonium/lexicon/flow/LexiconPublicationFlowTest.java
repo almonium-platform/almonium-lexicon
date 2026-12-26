@@ -492,6 +492,31 @@ class LexiconPublicationFlowTest {
         }
     }
 
+    /** A translation is written as a headword or a frame is, so that a program can read it. */
+    @Test
+    void aTranslationThatHoldsABracketOrASemicolonIsRefusedAndAPatternWithAnOpenPlaceIsNot() {
+        for (String text : List.of("(nie tłumaczy się)", "Antenne; Fühler", "Antenne [Radio]")) {
+            ObjectNode entry = entry("antenna");
+            ((ObjectNode) entry.get("lexemes").get(0).get("senses").get(0))
+                    .putObject("translations")
+                    .putArray("de")
+                    .addObject()
+                    .put("text", text);
+            assertThat(publishBatch(publication(entry, meta("antenna"))))
+                    .extracting(EntryPublicationResult::message)
+                    .doesNotContainNull();
+        }
+        ObjectNode entry = entry("antenna");
+        ((ObjectNode) entry.get("lexemes").get(0).get("senses").get(0))
+                .putObject("translations")
+                .putArray("de")
+                .addObject()
+                .put("text", "jmdn./etw. suchen");
+        assertThat(publishBatch(publication(entry, meta("antenna"))))
+                .extracting(EntryPublicationResult::message)
+                .containsOnlyNulls();
+    }
+
     /** {@code from} was the evidence pipeline's note on a sense; ingest drops it and the published schema has no such key. */
     @Test
     void aSenseThatStillCarriesTheEvidencePipelinesFromIsRefused() {
