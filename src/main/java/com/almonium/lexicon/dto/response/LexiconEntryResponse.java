@@ -11,8 +11,15 @@ import java.util.UUID;
  * What a reader's word resolves to in one language: every lexeme it names, by headword or lemma, or by one of its
  * forms ({@code matchedForm} then says which). Every surface reads this one shape; a field the lexicon has nothing
  * for is absent, and {@code capabilities} says so up front. Provenance travels with each lexeme.
+ * {@code pronunciationGuide} is what tells a learner how a word of this language is said: {@code transcription},
+ * {@code stress} (the word with its stress marked, a reading's {@code reading}), {@code spelling} or {@code reading}
+ * (kana, pinyin); null for a language the dictionary has no word of.
  */
-public record LexiconEntryResponse(String language, String text, List<LexemeView> lexemes) {
+public record LexiconEntryResponse(String language, String text, List<LexemeView> lexemes, String pronunciationGuide) {
+
+    public LexiconEntryResponse(String language, String text, List<LexemeView> lexemes) {
+        this(language, text, lexemes, null);
+    }
 
     public record LexemeView(
             UUID id,

@@ -26,6 +26,7 @@ import com.almonium.lexicon.model.entity.SenseCue;
 import com.almonium.lexicon.model.entity.SenseExample;
 import com.almonium.lexicon.model.entity.SenseGloss;
 import com.almonium.lexicon.model.enums.ClipStatus;
+import com.almonium.lexicon.service.PronunciationGuide;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -58,7 +59,7 @@ public class LexiconEntryMapper {
         List<LexemeView> lexemes = new ArrayList<>();
         matches.forEach((lexeme, matched) ->
                 lexemes.add(toView(lexeme, matched, clips, homophones.getOrDefault(lexeme.getId(), List.of()))));
-        return new LexiconEntryResponse(language, text, lexemes);
+        return new LexiconEntryResponse(language, text, lexemes, PronunciationGuide.of(language));
     }
 
     public LexemeView toView(
