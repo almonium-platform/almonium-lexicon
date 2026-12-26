@@ -159,3 +159,13 @@ databaseChangeLog:
             relativeToChangelogFile: true
             splitStatements: false
             stripComments: true
+  - changeSet:
+      id: 20261226-sense-gloss-used-when
+      author: almonium
+      comment: >-
+        A sense's translations come with the entry now (the key "translations" of a sense), one row a translation
+        in the table the glosses of the first dictionary had. A translation may say when it is the one to use,
+        in the reader's language.
+      changes:
+        - sql:
+            sql: ALTER TABLE lexicon.sense_gloss ADD COLUMN used_when text

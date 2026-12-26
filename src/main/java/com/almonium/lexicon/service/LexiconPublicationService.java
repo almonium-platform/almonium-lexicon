@@ -18,6 +18,7 @@ import com.almonium.lexicon.model.entity.Pronunciation;
 import com.almonium.lexicon.model.entity.RejectedHeadword;
 import com.almonium.lexicon.model.entity.Sense;
 import com.almonium.lexicon.model.entity.SenseExample;
+import com.almonium.lexicon.model.entity.SenseGloss;
 import com.almonium.lexicon.model.enums.LexiconStatus;
 import com.almonium.lexicon.repository.EntryAliasRepository;
 import com.almonium.lexicon.repository.EntryVersionRepository;
@@ -347,6 +348,16 @@ public class LexiconPublicationService {
         sense.setStandardAlternative(document.standardAlternative());
         sense.setRegions(document.scopes());
         sense.setCited(document.from() == null || document.from().isEmpty() ? null : List.copyOf(document.from()));
+        document.translations().forEach((language, translations) -> {
+            for (int place = 0; place < translations.size(); place++) {
+                SenseGloss gloss = new SenseGloss();
+                gloss.setFluentLanguage(language);
+                gloss.setGloss(translations.get(place).text());
+                gloss.setUsedWhen(translations.get(place).when());
+                gloss.setRank(place + 1);
+                sense.addGloss(gloss);
+            }
+        });
         SenseExample example = new SenseExample();
         example.setText(document.example());
         example.setOrigin(SenseExample.GENERATED);

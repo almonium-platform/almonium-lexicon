@@ -123,6 +123,12 @@ public record EntryDocument(
             String spelling,
             Integer accent) {}
 
+    /**
+     * What a bilingual dictionary would print for a sense in one language a reader knows; {@code when} says, in that
+     * language, when this translation is the one to use, where the translations of the sense are not interchangeable.
+     */
+    public record TranslationDocument(String text, String when) {}
+
     public record SenseDocument(
             UUID id,
             String definition,
@@ -137,7 +143,12 @@ public record EntryDocument(
             Map<String, Object> grammar,
             List<Map<String, Object>> antonyms,
             List<String> from,
-            List<String> spellings) {
+            List<String> spellings,
+            Map<String, List<TranslationDocument>> translations) {
+
+        public Map<String, List<TranslationDocument>> translations() {
+            return translations == null ? Map.of() : translations;
+        }
 
         /** A region written as a bare variety (en-GB) means only there. */
         public List<RegionScope> scopes() {

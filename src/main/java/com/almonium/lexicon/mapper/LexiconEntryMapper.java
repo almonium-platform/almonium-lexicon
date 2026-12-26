@@ -151,7 +151,8 @@ public class LexiconEntryMapper {
         Map<String, List<GlossView>> glosses = new LinkedHashMap<>();
         for (SenseGloss gloss : sense.getGlosses()) {
             glosses.computeIfAbsent(gloss.getFluentLanguage(), language -> new ArrayList<>())
-                    .add(new GlossView(gloss.getGloss(), gloss.getExact(), gloss.getCollidesWith()));
+                    .add(new GlossView(
+                            gloss.getGloss(), gloss.getExact(), gloss.getCollidesWith(), gloss.getUsedWhen()));
         }
         return new SenseView(
                 sense.getId(),

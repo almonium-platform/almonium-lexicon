@@ -17,8 +17,11 @@ import lombok.Setter;
 import lombok.experimental.FieldDefaults;
 
 /**
- * A sense rendered in a language the reader knows. {@code exact} is false when the writer could only approximate;
- * {@code collidesWith} names another sense this gloss would be mistaken for, when known.
+ * A sense rendered in a language the reader knows: one of the entry's translations of the sense, the most usual of a
+ * language first ({@code rank}). {@code usedWhen} says, in the reader's language, when this one is the one to use,
+ * where the translations of the sense are not interchangeable. {@code exact} is false when the writer could only
+ * approximate; {@code collidesWith} names another sense this gloss would be mistaken for, when known. Nothing
+ * fills those two today.
  */
 @Entity
 @Getter
@@ -39,6 +42,7 @@ public class SenseGloss {
     String fluentLanguage;
     String gloss;
     int rank;
+    String usedWhen;
     Boolean exact;
     String collidesWith;
 }

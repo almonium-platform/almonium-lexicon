@@ -126,7 +126,8 @@ public record LexiconEntryResponse(String language, String text, List<LexemeView
             List<ExampleView> examples,
             List<CueView> cues) {}
 
-    public record GlossView(String text, Boolean exact, String collidesWith) {}
+    /** {@code when}: in the reader's language, when this translation is the one to use; null for most. */
+    public record GlossView(String text, Boolean exact, String collidesWith, String when) {}
 
     public record ExampleView(String text, String origin, Map<String, String> translation) {}
 

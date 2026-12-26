@@ -16,6 +16,7 @@ import com.almonium.lexicon.dto.response.EntryPublicationResult;
 import com.almonium.lexicon.dto.response.LexiconEntryResponse;
 import com.almonium.lexicon.dto.response.LexiconEntryResponse.ClipView;
 import com.almonium.lexicon.dto.response.LexiconEntryResponse.FormView;
+import com.almonium.lexicon.dto.response.LexiconEntryResponse.GlossView;
 import com.almonium.lexicon.dto.response.LexiconEntryResponse.LexemeView;
 import com.almonium.lexicon.dto.response.LexiconEntryResponse.PronunciationView;
 import com.almonium.lexicon.dto.response.LexiconEntryResponse.SenseView;
@@ -404,6 +405,61 @@ class LexiconPublicationFlowTest {
             assertThat(pronunciation.accent()).isEqualTo(1);
         });
         assertThat(noun.capabilities().ipa()).isFalse();
+    }
+
+    @Test
+    void theTranslationsOfASenseAreItsGlossesInTheOrderTheEntryGivesThemAndGoWhenTheEntryNoLongerHasThem() {
+        ObjectNode entry = entry("antenna");
+        ObjectNode radio =
+                (ObjectNode) entry.get("lexemes").get(0).get("senses").get(0);
+        ObjectNode translations = radio.putObject("translations");
+        translations.putArray("uk").addObject().put("text", "антена");
+        ArrayNode german = translations.putArray("de");
+        german.addObject().put("text", "Antenne");
+        german.addObject().put("text", "Fühler").put("when", "bei Insekten");
+
+        assertThat(publishBatch(publication(entry, meta("antenna"))))
+                .extracting(EntryPublicationResult::message)
+                .containsOnlyNulls();
+
+        List<SenseView> senses = lookup("en", "antenna").lexemes().getFirst().senses();
+        assertThat(senses.getFirst().glosses().keySet()).containsExactlyInAnyOrder("de", "uk");
+        assertThat(senses.getFirst().glosses().get("de"))
+                .extracting(GlossView::text, GlossView::when)
+                .containsExactly(tuple("Antenne", null), tuple("Fühler", "bei Insekten"));
+        assertThat(senses.getFirst().glosses().get("uk"))
+                .extracting(GlossView::text)
+                .containsExactly("антена");
+        assertThat(senses.get(1).glosses()).isEmpty();
+
+        // a sense reworded loses its translations in the entry's file, and the dictionary follows the entry
+        radio.remove("translations");
+        assertThat(publishBatch(publication(entry, meta("antenna"))))
+                .extracting(EntryPublicationResult::message)
+                .containsOnlyNulls();
+        assertThat(lookup("en", "antenna")
+                        .lexemes()
+                        .getFirst()
+                        .senses()
+                        .getFirst()
+                        .glosses())
+                .isEmpty();
+    }
+
+    @Test
+    void aTranslationWithoutItsTextOrUnderALanguagesNameIsRefused() {
+        for (String language : List.of("de", "German")) {
+            ObjectNode entry = entry("antenna");
+            ObjectNode item = ((ObjectNode)
+                            entry.get("lexemes").get(0).get("senses").get(0))
+                    .putObject("translations")
+                    .putArray(language)
+                    .addObject();
+            item.put(language.equals("de") ? "when" : "text", "Antenne");
+            assertThat(publishBatch(publication(entry, meta("antenna"))))
+                    .extracting(EntryPublicationResult::message)
+                    .doesNotContainNull();
+        }
     }
 
     /** {@code from} was the evidence pipeline's note on a sense; ingest drops it and the published schema has no such key. */
