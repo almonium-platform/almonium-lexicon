@@ -800,6 +800,36 @@ class LexiconPublicationFlowTest {
     }
 
     @Test
+    void thePartsOfSpeechOfAWordStandInTheOrderItsWriterListedThem() throws IOException {
+        // the verb before the noun: not the alphabetical order of their codes
+        ObjectNode entry = entry("program");
+        ArrayNode lexemes = (ArrayNode) entry.get("lexemes");
+        lexemes.add(lexemes.remove(0));
+        assertThat(publishOne(publication(entry, meta("program"))).message()).isNull();
+
+        assertThat(lookup("en", "program").lexemes())
+                .extracting(LexemeView::pos)
+                .containsExactly("VERB", "NOUN");
+        assertThat(lookups.publishedEntry("en", "program").orElseThrow().lexemes())
+                .extracting(LexemeView::pos)
+                .containsExactly("VERB", "NOUN");
+
+        // an entry published before the place was kept gets it from the document last published
+        jdbc.update("update lexicon.lexeme set position = 1");
+        jdbc.execute(new ClassPathResource("db/changelog/changes/20261226-lexeme-position-fill.sql")
+                .getContentAsString(StandardCharsets.UTF_8));
+        assertThat(lookup("en", "program").lexemes())
+                .extracting(LexemeView::pos)
+                .containsExactly("VERB", "NOUN");
+
+        // and the entry as it is written again moves them
+        assertThat(publishOne(publication("program")).message()).isNull();
+        assertThat(lookup("en", "program").lexemes())
+                .extracting(LexemeView::pos)
+                .containsExactly("NOUN", "VERB");
+    }
+
+    @Test
     void aWordWithAPointThatIsAlsoAnAbbreviationShowsTheWordAndThenTheAbbreviation() {
         publishOne(publication("antenna"));
         publishOne(publication("program"));

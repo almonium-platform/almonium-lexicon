@@ -18,7 +18,7 @@ public interface LexemeRepository extends JpaRepository<Lexeme, UUID> {
             select l from Lexeme l where l.language = :language and l.headword = :headword
             and l.senses is not empty
             and exists (select 1 from EntryVersion v where v.language = l.language and v.headword = l.headword)
-            order by l.homographNo, l.pos, l.lemma
+            order by l.position, l.homographNo, l.pos, l.lemma
             """)
     List<Lexeme> publishedEntry(String language, String headword);
 
@@ -100,7 +100,7 @@ public interface LexemeRepository extends JpaRepository<Lexeme, UUID> {
     @Query("""
             select l from Lexeme l
             where l.language = :language and (lower(l.headword) = :normalized or lower(l.lemma) = :normalized)
-            order by l.lemma, l.pos, l.homographNo
+            order by l.lemma, l.position, l.pos, l.homographNo
             """)
     List<Lexeme> findByLanguageAndNormalizedWord(
             @Param("language") String language, @Param("normalized") String normalized);
@@ -116,7 +116,7 @@ public interface LexemeRepository extends JpaRepository<Lexeme, UUID> {
                    or l.headword in (select a.headword from lexicon.entry_alias a
                                      where a.language = :language
                                        and lexicon.fold(a.normalized_alias) = lexicon.fold(:text)))
-            order by l.lemma, l.pos, l.homograph_no
+            order by l.lemma, l.position, l.pos, l.homograph_no
             """)
     List<Lexeme> findByLanguageAndFoldedWord(@Param("language") String language, @Param("text") String text);
 
@@ -129,7 +129,7 @@ public interface LexemeRepository extends JpaRepository<Lexeme, UUID> {
             select l.* from lexicon.lexeme l
             where l.language = :language and l.kind = 'abbreviation'
               and lexicon.letters(l.lemma) = lexicon.letters(:text)
-            order by l.lemma, l.pos, l.homograph_no
+            order by l.lemma, l.position, l.pos, l.homograph_no
             """)
     List<Lexeme> findAbbreviationsByLetters(@Param("language") String language, @Param("text") String text);
 
@@ -137,7 +137,7 @@ public interface LexemeRepository extends JpaRepository<Lexeme, UUID> {
     @Query("""
             select l from Lexeme l
             where l.language = :language and (lower(l.headword) in :words or lower(l.lemma) in :words)
-            order by l.lemma, l.pos, l.homographNo
+            order by l.lemma, l.position, l.pos, l.homographNo
             """)
     List<Lexeme> findByLanguageAndWordIn(@Param("language") String language, @Param("words") Collection<String> words);
 
@@ -150,7 +150,7 @@ public interface LexemeRepository extends JpaRepository<Lexeme, UUID> {
             where l.language = :language
               and l.headword in (select a.headword from EntryAlias a
                                  where a.language = :language and a.normalizedAlias = :normalized)
-            order by l.lemma, l.pos, l.homographNo
+            order by l.lemma, l.position, l.pos, l.homographNo
             """)
     List<Lexeme> findByLanguageAndAlias(@Param("language") String language, @Param("normalized") String normalized);
 

@@ -95,8 +95,10 @@ public class LexiconPublicationService {
         aliasRepository.deleteOf(language, headword);
         lexemeRepository.flush();
 
-        for (Placement placement : placements) {
+        for (int index = 0; index < placements.size(); index++) {
+            Placement placement = placements.get(index);
             write(placement.lexeme(), placement.document(), entry, publication, now);
+            placement.lexeme().setPosition(index + 1);
             lexemeRepository.save(placement.lexeme());
         }
         lexemeRepository.flush();

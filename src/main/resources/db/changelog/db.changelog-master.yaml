@@ -144,3 +144,18 @@ databaseChangeLog:
                   RETURN lexicon.fold(regexp_replace(word, '[./[:space:]]'::text, ''::text, 'g'::text));
         - sql:
             sql: REINDEX INDEX lexicon.ix_lexeme_abbreviation_letters
+  - changeSet:
+      id: 20261226-lexeme-position
+      author: almonium
+      comment: >-
+        The parts of speech of a word were shown in the alphabetical order of their codes (ADV, INTJ, NOUN, VERB),
+        so the adverb of "bang" stood above its verb and its noun. Each lexeme now keeps its place in the entry,
+        as the writer listed it, and the entries already published get theirs from the document last published.
+      changes:
+        - sql:
+            sql: ALTER TABLE lexicon.lexeme ADD COLUMN "position" integer NOT NULL DEFAULT 1
+        - sqlFile:
+            path: changes/20261226-lexeme-position-fill.sql
+            relativeToChangelogFile: true
+            splitStatements: false
+            stripComments: true

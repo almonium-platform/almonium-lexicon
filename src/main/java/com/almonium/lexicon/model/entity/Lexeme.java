@@ -52,6 +52,13 @@ public class Lexeme {
     String lemma;
     String pos;
     int homographNo;
+
+    /**
+     * The lexeme's place among those of its entry, from 1, as the writer listed them: the part of speech a reader
+     * meets most often first. A reader sees them in this order.
+     */
+    int position = 1;
+
     String kind;
 
     @JdbcTypeCode(SqlTypes.JSON)
