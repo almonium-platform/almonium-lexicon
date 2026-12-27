@@ -1,5 +1,6 @@
 package com.almonium.lexicon.ask;
 
+import com.almonium.lexicon.dto.response.AffixEntry;
 import com.almonium.lexicon.dto.response.HigherLowerWord;
 import com.almonium.lexicon.dto.response.LexiconEntryResponse;
 import com.almonium.lexicon.dto.response.LexiconMiss;
@@ -23,6 +24,8 @@ import java.util.UUID;
  * of this interface must list the same methods. Languages are lower-case, as the lexicon spells them.
  */
 public interface Dictionary {
+    List<AffixEntry> affixes(String language);
+
     Optional<LexiconEntryResponse> lookup(String language, String text);
 
     /** What a reader's word is when {@link #lookup} has nothing under it. */

@@ -1,3 +1,4 @@
+affixes(String): List<AffixEntry>
 awaited(String, String, int): Wanted
 awaitedSince(String, String, int, String): Wanted
 definition(String, String): Optional<String>
@@ -22,6 +23,9 @@ suggest(String, String, String, int): List<LexiconSuggestion>
 want(String, String): Wanted
 wordTarget(String, String): Optional<Target>
 
+record AffixEntry(language: String, form: String, kind: String, patterns: List<AffixPattern>, caution: String)
+record AffixExample(base: String, word: String, gloss: String)
+record AffixPattern(baseClass: String, resultClass: String, meaning: String, productivity: String, examples: List<AffixExample>)
 record Capabilities(forms: boolean, senseCefr: boolean, ipa: boolean, ipaAudio: boolean, parts: boolean, relations: boolean)
 record ClipView(id: UUID, engine: String, voice: String, pace: BigDecimal, format: String, durationMs: int, status: String, url: String)
 record CueView(kind: String, text: String, difficulty: String)

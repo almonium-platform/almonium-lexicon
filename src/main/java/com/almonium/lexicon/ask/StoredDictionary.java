@@ -1,5 +1,6 @@
 package com.almonium.lexicon.ask;
 
+import com.almonium.lexicon.dto.response.AffixEntry;
 import com.almonium.lexicon.dto.response.HigherLowerWord;
 import com.almonium.lexicon.dto.response.LexiconEntryResponse;
 import com.almonium.lexicon.dto.response.LexiconMiss;
@@ -18,6 +19,7 @@ import com.almonium.lexicon.repository.SenseFactsStore.SenseFacts;
 import com.almonium.lexicon.repository.SpellTheSoundStore;
 import com.almonium.lexicon.repository.SpellTheSoundStore.Reading;
 import com.almonium.lexicon.repository.SpellTheSoundStore.WordDetail;
+import com.almonium.lexicon.service.AffixCatalogue;
 import com.almonium.lexicon.service.LexiconLookupService;
 import com.almonium.lexicon.service.SenseVersions;
 import com.almonium.lexicon.service.WantedWait;
@@ -33,6 +35,7 @@ import org.springframework.stereotype.Component;
 @Component
 @RequiredArgsConstructor
 public class StoredDictionary implements Dictionary {
+    private final AffixCatalogue catalogue;
     private final LexiconLookupService lookupService;
     private final WantedWords wantedWords;
     private final WantedWait wantedWait;
@@ -43,6 +46,11 @@ public class StoredDictionary implements Dictionary {
     private final ReportedWordStore reports;
     private final SenseFactsStore senseFacts;
     private final SenseVersions versions;
+
+    @Override
+    public List<AffixEntry> affixes(String language) {
+        return catalogue.forLanguage(language);
+    }
 
     @Override
     public Optional<LexiconEntryResponse> lookup(String language, String text) {

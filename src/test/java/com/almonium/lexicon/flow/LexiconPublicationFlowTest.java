@@ -1159,6 +1159,7 @@ class LexiconPublicationFlowTest {
         publishBatch(publication("antenna"), publication("program"));
 
         Map<String, List<Object>> questions = new LinkedHashMap<>();
+        questions.put("affixes", List.of("en"));
         questions.put("lookup", List.of("en", "antennae"));
         questions.put("explain", List.of("en", "antena"));
         questions.put("recognizes", List.of("en", "antennae"));
@@ -1191,6 +1192,7 @@ class LexiconPublicationFlowTest {
         Map<String, JsonNode> answers = new LinkedHashMap<>();
         questions.forEach((question, with) -> answers.put(question, ask(question, with)));
 
+        assertThat(answers.get("affixes").isEmpty()).isFalse();
         assertThat(answers.get("lookup").path("lexemes").get(0).path("headword").asString())
                 .isEqualTo("antenna");
         assertThat(answers.get("explain")
