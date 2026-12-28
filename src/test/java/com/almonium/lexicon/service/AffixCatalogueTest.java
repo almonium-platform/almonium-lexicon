@@ -1,16 +1,26 @@
 package com.almonium.lexicon.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.anyCollection;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
+import static org.mockito.Mockito.when;
 
 import com.almonium.lexicon.dto.response.AffixEntry.AffixPattern;
+import com.almonium.lexicon.repository.LexemeRepository;
 import java.io.IOException;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.json.JsonMapper;
 
 class AffixCatalogueTest {
     @Test
     void patternsKeepTheirExamplesAndDoNotLeakBetweenLanguages() throws IOException {
-        var catalogue = new AffixCatalogue(new JsonMapper());
+        var lexemes = mock(LexemeRepository.class);
+        when(lexemes.publishedHeadwords(eq("en"), anyCollection())).thenReturn(Set.of("happy"));
+        var catalogue = new AffixCatalogue(new JsonMapper(), lexemes);
         var entries = catalogue.forLanguage("EN");
         assertThat(entries).isNotEmpty().allMatch(e -> e.language().equals("en"));
         var un =
@@ -21,7 +31,19 @@ class AffixCatalogueTest {
                 .findFirst()
                 .orElseThrow();
         assertThat(ness.patterns().getFirst().examples())
-                .anyMatch(e -> e.base().equals("happy") && e.word().equals("happiness"));
+                .anyMatch(e -> e.base().equals("happy")
+                        && e.word().equals("happiness")
+                        && e.baseAvailable()
+                        && !e.wordAvailable());
         assertThat(catalogue.forLanguage("zz")).isEmpty();
+        verify(lexemes).publishedHeadwords(eq("en"), anyCollection());
+        verifyNoMoreInteractions(lexemes);
+        assertThat(catalogue.forLanguage("de"))
+                .anyMatch(e -> e.kind().equals("circumfix")
+                        && e.form().equals("ge-...-t")
+                        && e.patterns().getFirst().level() != null);
+        assertThat(catalogue.forLanguage("tr"))
+                .anyMatch(e -> e.variants().stream()
+                        .anyMatch(v -> v.form().equals("-lık") && !v.when().isBlank()));
     }
 }

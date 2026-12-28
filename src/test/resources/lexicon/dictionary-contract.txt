@@ -23,9 +23,9 @@ suggest(String, String, String, int): List<LexiconSuggestion>
 want(String, String): Wanted
 wordTarget(String, String): Optional<Target>
 
-record AffixEntry(language: String, form: String, kind: String, patterns: List<AffixPattern>, caution: String)
-record AffixExample(base: String, word: String, gloss: String)
-record AffixPattern(baseClass: String, resultClass: String, meaning: String, productivity: String, examples: List<AffixExample>)
+record AffixEntry(language: String, form: String, kind: String, patterns: List<AffixPattern>, caution: String, variants: List<Variant>)
+record AffixExample(base: String, word: String, gloss: String, baseAvailable: boolean, wordAvailable: boolean)
+record AffixPattern(baseClass: String, resultClass: String, meaning: String, productivity: String, examples: List<AffixExample>, level: String)
 record Capabilities(forms: boolean, senseCefr: boolean, ipa: boolean, ipaAudio: boolean, parts: boolean, relations: boolean)
 record ClipView(id: UUID, engine: String, voice: String, pace: BigDecimal, format: String, durationMs: int, status: String, url: String)
 record CueView(kind: String, text: String, difficulty: String)
@@ -58,6 +58,7 @@ record SenseVersion(language: String, headword: String, version: int, writer: St
 record SenseView(id: UUID, key: UUID, position: int, definition: String, cefr: String, cefrSource: String, labels: Map<String, Object>, grammar: Map<String, Object>, frames: List<String>, patterns: List<Map<String, Object>>, collocations: List<String>, antonyms: List<Map<String, Object>>, spellings: List<String>, standardAlternative: String, regions: List<RegionScope>, glosses: Map<String, List<GlossView>>, examples: List<ExampleView>, cues: List<CueView>, noWord: Map<String, String>)
 record Standing(definition: String, zipf: BigDecimal, currentVersion: int)
 record Target(lexemeId: UUID, headword: String, entryVersion: int)
+record Variant(form: String, when: String)
 record Wanted(word: String, state: WantedState, phase: String, draft: Draft)
 enum WantedState {QUEUED, LATER, WRITING, WRITTEN, FAILED, NOT_WANTED}
 record WordDetail(lemma: String, ipa: String, clipId: UUID, pos: String, definition: String, spellings: List<String>)

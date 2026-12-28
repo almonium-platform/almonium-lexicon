@@ -5,6 +5,7 @@ import java.math.BigDecimal;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
@@ -21,6 +22,13 @@ public interface LexemeRepository extends JpaRepository<Lexeme, UUID> {
             order by l.position, l.homographNo, l.pos, l.lemma
             """)
     List<Lexeme> publishedEntry(String language, String headword);
+
+    @Query("""
+            select distinct l.headword from Lexeme l where l.language = :language and l.headword in :words
+            and l.senses is not empty
+            and exists (select 1 from EntryVersion v where v.language = l.language and v.headword = l.headword)
+            """)
+    Set<String> publishedHeadwords(String language, Collection<String> words);
 
     Optional<Lexeme> findByLanguageAndLemmaAndPosAndHomographNo(
             String language, String lemma, String pos, int homographNo);

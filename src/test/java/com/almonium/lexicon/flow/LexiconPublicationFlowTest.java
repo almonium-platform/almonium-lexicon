@@ -790,6 +790,17 @@ class LexiconPublicationFlowTest {
         assertThat(counts().get("pronunciation")).isEqualTo(4);
     }
 
+    @Autowired
+    com.almonium.lexicon.repository.LexemeRepository lexemes;
+
+    @Test
+    void linkOnlyPublishedHeadwordsInTheRequestedLanguage() {
+        publishBatch(publication("antenna"), publication("program"));
+        var candidates = List.of("antenna", "antennae", "program", "unknown");
+        assertThat(lexemes.publishedHeadwords("en", candidates)).containsExactlyInAnyOrder("antenna", "program");
+        assertThat(lexemes.publishedHeadwords("pl", candidates)).isEmpty();
+    }
+
     @Test
     void publicPagesFollowPublicationRevisionAndWithdrawalWithoutResolvingAliases() {
         assertThat(ask("sitemapRevisions", List.of()).size()).isZero();
