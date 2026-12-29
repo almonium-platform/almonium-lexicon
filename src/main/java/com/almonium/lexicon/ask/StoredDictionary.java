@@ -26,6 +26,7 @@ import com.almonium.lexicon.service.WantedWait;
 import com.almonium.lexicon.service.WantedWords;
 import java.time.Duration;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -155,6 +156,11 @@ public class StoredDictionary implements Dictionary {
     @Override
     public List<Standing> standing(List<Reported> reported) {
         return reported.stream().map(reports::standing).toList();
+    }
+
+    @Override
+    public Map<UUID, List<String>> senseTranslations(String language, String fluent, List<UUID> keys) {
+        return senseFacts.translations(language, fluent, keys);
     }
 
     @Override

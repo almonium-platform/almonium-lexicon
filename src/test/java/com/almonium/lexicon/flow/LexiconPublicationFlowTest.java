@@ -433,6 +433,14 @@ class LexiconPublicationFlowTest {
         assertThat(senses.get(1).glosses()).isEmpty();
         assertThat(senses.getFirst().noWord()).isEmpty();
 
+        var key = senses.getFirst().key();
+        var keys = List.of(key, key, senses.get(1).key());
+        var lines = ask("senseTranslations", List.of("en", "de", keys));
+        assertThat(lines.size()).isOne();
+        assertThat(lines.path(key.toString()).toString()).isEqualTo("[\"Antenne\",\"Fühler\"]");
+        assertThat(ask("senseTranslations", List.of("fr", "de", keys)).size()).isZero();
+        assertThat(ask("senseTranslations", List.of("en", "pl", keys)).size()).isZero();
+
         // a sense reworded loses its translations in the entry's file, and the dictionary follows the entry
         radio.remove("translations");
         assertThat(publishBatch(publication(entry, meta("antenna"))))
@@ -1190,6 +1198,7 @@ class LexiconPublicationFlowTest {
         questions.put("sitemapRevisions", List.of());
         questions.put("sitemapWords", List.of("en", "", 5));
         questions.put("senseTarget", List.of("en", RADIO_SENSE));
+        questions.put("senseTranslations", List.of("en", "de", List.of(RADIO_SENSE)));
         questions.put("wordTarget", List.of("en", "antenna"));
         questions.put(
                 "standing", List.of(List.of(Map.of("language", "en", "headword", "antenna", "senseKey", RADIO_SENSE))));

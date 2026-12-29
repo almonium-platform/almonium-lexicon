@@ -1,6 +1,9 @@
 package com.almonium.lexicon.repository;
 
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -34,6 +37,27 @@ public class SenseFactsStore {
             String antonyms,
             String standardAlternative,
             List<String> examples) {}
+
+    /** Only return translations of the requested senses, even when several share a headword. */
+    public Map<UUID, List<String>> translations(String language, String fluent, List<UUID> keys) {
+        if (keys.isEmpty()) return Map.of();
+        return jdbc.query("""
+                select s.sense_key, g.gloss
+                from lexicon.sense s join lexicon.lexeme l on l.id = s.lexeme_id
+                join lexicon.sense_gloss g on g.sense_id = s.id
+                where s.sense_key in (:keys) and l.language = :language
+                  and g.fluent_language = :fluent and trim(g.gloss) <> ''
+                order by s.sense_key, (g.exact is true) desc, g.rank
+                """, Map.of("keys", keys, "language", language, "fluent", fluent), rows -> {
+            Map<UUID, List<String>> result = new HashMap<>();
+            while (rows.next()) {
+                var lines = result.computeIfAbsent(rows.getObject("sense_key", UUID.class), key -> new ArrayList<>());
+                String text = rows.getString("gloss");
+                if (!lines.contains(text)) lines.add(text);
+            }
+            return result;
+        });
+    }
 
     public Optional<SenseFacts> facts(UUID senseKey) {
         MapSqlParameterSource key = new MapSqlParameterSource("key", senseKey);

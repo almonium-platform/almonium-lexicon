@@ -15,6 +15,7 @@ recognizes(String, String): boolean
 requestEntry(String, String): Wanted
 sample(String, String, int): List<HigherLowerWord>
 senseTarget(String, UUID): Optional<Target>
+senseTranslations(String, String, List<UUID>): Map<UUID, List<String>>
 senseVersions(UUID): List<SenseVersion>
 sitemapRevisions(): List<LanguageRevision>
 sitemapWords(String, String, int): List<PublishedWord>

@@ -15,6 +15,7 @@ import com.almonium.lexicon.repository.SpellTheSoundStore.Reading;
 import com.almonium.lexicon.repository.SpellTheSoundStore.WordDetail;
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -95,6 +96,9 @@ public interface Dictionary {
 
     /** How each reported word or sense stands now, in the order asked. */
     List<Standing> standing(List<Reported> reported);
+
+    /** Published translations keyed by exact sense, in display order. */
+    Map<UUID, List<String>> senseTranslations(String language, String fluent, List<UUID> keys);
 
     Optional<SenseFacts> facts(UUID senseKey);
 
