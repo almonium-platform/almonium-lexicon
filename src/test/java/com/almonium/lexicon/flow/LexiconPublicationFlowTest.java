@@ -28,6 +28,8 @@ import com.almonium.lexicon.dto.response.SenseVersion;
 import com.almonium.lexicon.dto.response.UnvoicedPronunciation;
 import com.almonium.lexicon.model.ClipObjectKey;
 import com.almonium.lexicon.model.RegionScope;
+import com.almonium.lexicon.repository.ClassificationQueue.Input;
+import com.almonium.lexicon.repository.ClassificationQueue.Work;
 import com.almonium.lexicon.repository.SenseCandidateStore;
 import com.almonium.lexicon.repository.SenseCandidateStore.SenseCandidate;
 import com.almonium.lexicon.service.LexiconLookupService;
@@ -72,6 +74,76 @@ import tools.jackson.databind.node.ObjectNode;
 @SpringBootTest
 @ImportTestcontainers(PostgresContainer.class)
 class LexiconPublicationFlowTest {
+    @Test
+    void newSensesAreQueuedOnceWithThePilotHashesAndEmptyAnswersCount() {
+        var item = publication("antenna");
+        assertThat(publishOne(item).accepted()).isTrue();
+        var work = takeWork().getFirst();
+        assertThat(work.senses())
+                .extracting(Input::sha)
+                .containsExactly(
+                        "4dbf24556d14e4c621afd7bb45207203d63f1990d06c3b29c43affe5564480f1",
+                        "f303e7afc6ef1419496287148f80fc86d479bc6508b1d39c16d063d1c6807cd7");
+        assertThat(work.senses()).allMatch(Input::needed);
+        publishBatch(item);
+        assertThat(takeWork()).isEmpty();
+        jdbc.update("update lexicon.classification_work set due=now()");
+        assertThat(takeWork()).containsExactly(work);
+        assertThat(complete(work, work.senses().subList(0, 1))).isFalse();
+        assertThat(complete(work, work.senses())).isTrue();
+        assertThat(complete(work, work.senses())).isFalse();
+        publishBatch(item);
+        assertThat(takeWork()).isEmpty();
+        jdbc.update("delete from lexicon.sense_classification where sense_key=?", INSECT_SENSE);
+        publishBatch(item);
+        assertThat(takeWork().getFirst().senses()).extracting(Input::needed).containsExactly(false, true);
+    }
+
+    @Test
+    void aRewriteInFlightDiscardsOnlyTheSupersededResults() {
+        var item = publication("antenna");
+        publishBatch(item, publication("program"));
+        var first = takeWork().getFirst();
+        assertThat(first.senses().size()).isGreaterThan(2);
+        ((ObjectNode) item.path("entry").path("lexemes").get(0).path("senses").get(1))
+                .put("example", "A beetle uses its antennae.");
+        assertThat(publishOne(item).accepted()).isTrue();
+        var fresh = takeWork().getFirst();
+        assertThat(fresh.senses()).hasSize(2);
+        assertThat(fresh.senses().getFirst().sha())
+                .isNotEqualTo(first.senses().getFirst().sha());
+        assertThat(complete(fresh, first.senses().subList(0, 2))).isFalse();
+        assertThat(complete(fresh, fresh.senses())).isTrue();
+        assertThat(complete(first, first.senses())).isTrue();
+        assertThat(jdbc.queryForObject(
+                        "select encode(input_sha,'hex') from lexicon.sense_classification where sense_key=?",
+                        String.class,
+                        RADIO_SENSE))
+                .isEqualTo(fresh.senses().getFirst().sha());
+        assertThat(jdbc.queryForObject("select count(*) from lexicon.sense_classification", Integer.class))
+                .isEqualTo(first.senses().size());
+        assertThat(takeWork()).isEmpty();
+    }
+
+    private List<Work> takeWork() {
+        var body = objectMapper.writeValueAsBytes(Map.of("action", "take"));
+        long ts = Instant.now().getEpochSecond();
+        assertThatThrownBy(() -> classifications.take(ts, "invalid", body)).isInstanceOf(ResponseStatusException.class);
+        return classifications.take(ts, sign(ts, body), body);
+    }
+
+    private boolean complete(Work work, List<Input> inputs) {
+        var hash = "a".repeat(64);
+        var axis = Map.of("version", 1, "sha", hash);
+        var rows = inputs.stream()
+                .map(s -> Map.of("key", s.key(), "sha", s.sha(), "topics", List.of(), "functions", List.of()))
+                .toList();
+        var body = objectMapper.writeValueAsBytes(
+                Map.of("fingerprint", hash, "topic", axis, "function", axis, "rows", rows));
+        long ts = Instant.now().getEpochSecond();
+        return classifications.finish(work.id(), ts, sign(ts, body), body).get("accepted");
+    }
+
     @Autowired
     ClassificationController classifications;
 
@@ -154,6 +226,8 @@ class LexiconPublicationFlowTest {
 
     @BeforeEach
     void emptyLexicon() {
+        jdbc.update("delete from lexicon.classification_work");
+        jdbc.update("delete from lexicon.sense_classification");
         jdbc.update("delete from lexicon.formation");
         jdbc.update("delete from lexicon.lexeme");
         jdbc.update("delete from lexicon.rejected_headword");

@@ -20,6 +20,7 @@ import com.almonium.lexicon.model.entity.Sense;
 import com.almonium.lexicon.model.entity.SenseExample;
 import com.almonium.lexicon.model.entity.SenseGloss;
 import com.almonium.lexicon.model.enums.LexiconStatus;
+import com.almonium.lexicon.repository.ClassificationQueue;
 import com.almonium.lexicon.repository.EntryAliasRepository;
 import com.almonium.lexicon.repository.EntryVersionRepository;
 import com.almonium.lexicon.repository.LexemeRepository;
@@ -63,6 +64,7 @@ public class LexiconPublicationService {
     private final EntryAliasRepository aliasRepository;
     private final WantedWords wantedWords;
     private final AffixCatalogue catalogue;
+    private final ClassificationQueue classifications;
 
     public EntryPublicationResult publish(EntryPublication publication) {
         EntryDocument entry = publication.entry();
@@ -117,6 +119,7 @@ public class LexiconPublicationService {
         recordVerdict(entry, publication, now);
         recordVersion(entry, publication, now);
         catalogue.propose(publication, standing.isEmpty());
+        classifications.published(entry);
         wantedWords.written(language, headword);
         return EntryPublicationResult.accepted(language, headword, placements.size());
     }
