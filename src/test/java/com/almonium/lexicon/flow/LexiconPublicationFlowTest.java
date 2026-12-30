@@ -115,6 +115,56 @@ class LexiconPublicationFlowTest {
     }
 
     @Test
+    void searchesLiteralUsageAcrossSensesWithoutTurningItIntoAnEntry() {
+        publishBatch(publication("program"), publication("antenna"));
+        jdbc.update(
+                "insert into lexicon.suggestion_word(language, normalized, headword, approved) values ('en','a program on tv','a program on TV',true)");
+        assertThat(suggestions("en", "a program on", "uk"))
+                .containsExactly(new LexiconSuggestion("a program on TV", null, null, null, null));
+        assertThat(lookups.recognizes("en", "A PROGRAM ON TV")).isTrue();
+        assertThat(lookups.recognizes("fr", "a program on TV")).isFalse();
+        assertThat(lookups.publishedEntry("en", "a program on TV")).isEmpty();
+        var usage = lookup("en", "A program on tv");
+        assertThat(usage.text()).isEqualTo("A program on tv");
+        assertThat(usage.lexemes()).singleElement().satisfies(word -> {
+            assertThat(word.headword()).isEqualTo("program");
+            assertThat(word.senses())
+                    .singleElement()
+                    .satisfies(sense -> assertThat(sense.collocations()).contains("a program on TV"));
+        });
+        assertThat(lookup("en", "program sth to do sth").lexemes())
+                .singleElement()
+                .satisfies(word -> {
+                    assertThat(word.pos()).isEqualTo("VERB");
+                    assertThat(word.senses()).hasSize(1);
+                });
+        assertThat(lookups.recognizes("en", "a program about kittens")).isFalse();
+
+        jdbc.update("""
+                update lexicon.sense set collocations = '["a program on TV","program sth to do sth","program","programming"]'
+                where sense_key = ?
+                """, RADIO_SENSE);
+        assertThat(lookup("en", "program sth to do sth").lexemes())
+                .extracting(LexemeView::headword)
+                .containsExactly("program", "antenna");
+        assertThat(lookup("en", "a program on TV").lexemes())
+                .extracting(LexemeView::headword)
+                .containsExactlyInAnyOrder("antenna", "program");
+        assertThat(lookup("en", "program").lexemes())
+                .extracting(LexemeView::headword)
+                .containsOnly("program");
+        assertThat(lookup("en", "programming").lexemes())
+                .extracting(LexemeView::headword)
+                .containsOnly("program");
+        assertThat(suggestions("en", "program", null))
+                .extracting(LexiconSuggestion::headword)
+                .containsExactly("program", "program sth to do sth");
+        jdbc.update("delete from lexicon.lexeme");
+        assertThat(lookups.search("en", "a program on TV")).isEmpty();
+        assertThat(lookups.recognizes("en", "program sth to do sth")).isFalse();
+    }
+
+    @Test
     void publishesTwoRealEntriesAndReadsThemBackByHeadwordLemmaAndForm() {
         List<EntryPublicationResult> results = publishBatch(publication("antenna"), publication("program"));
         assertThat(results).extracting(EntryPublicationResult::message).containsOnlyNulls();
@@ -291,7 +341,7 @@ class LexiconPublicationFlowTest {
                 .containsExactly(new LexiconSuggestion("antenna", "NOUN", null, null, 3.1));
         assertThat(suggestions("en", "program", null))
                 .extracting(LexiconSuggestion::headword)
-                .containsExactly("program");
+                .containsExactly("program", "program sth to do sth");
         assertThat(suggestions("en", "programmi", "uk"))
                 .extracting(LexiconSuggestion::headword)
                 .containsExactly("program");

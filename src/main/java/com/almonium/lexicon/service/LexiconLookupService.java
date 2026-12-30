@@ -8,6 +8,7 @@ import com.almonium.lexicon.mapper.LexiconEntryMapper;
 import com.almonium.lexicon.model.entity.AudioClip;
 import com.almonium.lexicon.model.entity.Lexeme;
 import com.almonium.lexicon.model.entity.LexemeForm;
+import com.almonium.lexicon.model.entity.Sense;
 import com.almonium.lexicon.model.enums.LexiconMissKind;
 import com.almonium.lexicon.repository.AudioClipRepository;
 import com.almonium.lexicon.repository.LexemeFormRepository;
@@ -17,6 +18,7 @@ import com.almonium.lexicon.repository.SpellingStore;
 import com.almonium.lexicon.repository.SpellingStore.Near;
 import com.almonium.lexicon.repository.SpellingStore.Spelling;
 import com.almonium.lexicon.repository.SuggestionIndexStore;
+import com.almonium.lexicon.repository.UsageRepository;
 import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -98,6 +100,7 @@ public class LexiconLookupService {
     private final SpellingStore spellingStore;
     private final SuggestionIndexStore suggestionIndex;
 
+    private final UsageRepository usage;
     private final LexiconEntryMapper mapper;
 
     /**
@@ -111,6 +114,7 @@ public class LexiconLookupService {
         if (found.isPresent()) {
             return !found.get().abbreviations().isEmpty();
         }
+        if (usage.contains(language, WordNormalizer.normalize(text))) return true;
         if (text.indexOf('/') >= 0) {
             return lookup(language, text).isPresent();
         }
@@ -160,6 +164,17 @@ public class LexiconLookupService {
         if (matches.isEmpty()) return Optional.empty();
         return Optional.of(
                 mapper.toResponse(language, headword, matches, clipsOf(matches.keySet()), homophonesOf(matches)));
+    }
+
+    /** Search can also open a usage under its parent. WantedWords still checks for an entry of its own. */
+    public Optional<LexiconEntryResponse> search(String language, String text) {
+        return lookup(language, text).or(() -> {
+            var senses = usage.matching(language, WordNormalizer.normalize(text));
+            if (senses.isEmpty()) return Optional.empty();
+            var groups = senses.stream()
+                    .collect(Collectors.groupingBy(Sense::getLexeme, LinkedHashMap::new, Collectors.toList()));
+            return Optional.of(mapper.usage(language, text, groups, clipsOf(groups.keySet())));
+        });
     }
 
     public Optional<LexiconEntryResponse> lookup(String language, String text) {

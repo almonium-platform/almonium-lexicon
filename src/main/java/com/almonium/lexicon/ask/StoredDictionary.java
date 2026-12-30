@@ -55,7 +55,7 @@ public class StoredDictionary implements Dictionary {
 
     @Override
     public Optional<LexiconEntryResponse> lookup(String language, String text) {
-        return lookupService.lookup(language, text);
+        return lookupService.search(language, text);
     }
 
     @Override

@@ -179,3 +179,11 @@ databaseChangeLog:
       changes:
         - sql:
             sql: ALTER TABLE lexicon.sense ADD COLUMN no_word jsonb
+  - changeSet:
+      id: 20261230-usage-search
+      author: almonium
+      changes:
+        - sqlFile:
+            path: changes/20261230-usage-search.sql
+            relativeToChangelogFile: true
+            splitStatements: false

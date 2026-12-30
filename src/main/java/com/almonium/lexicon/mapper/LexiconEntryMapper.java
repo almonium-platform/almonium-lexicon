@@ -57,18 +57,29 @@ public class LexiconEntryMapper {
             Map<UUID, List<AudioClip>> clips,
             Map<UUID, List<HomophoneView>> homophones) {
         List<LexemeView> lexemes = new ArrayList<>();
-        matches.forEach((lexeme, matched) ->
-                lexemes.add(toView(lexeme, matched, clips, homophones.getOrDefault(lexeme.getId(), List.of()))));
+        matches.forEach((lexeme, matched) -> lexemes.add(toView(
+                lexeme, matched, clips, homophones.getOrDefault(lexeme.getId(), List.of()), lexeme.getSenses())));
         return new LexiconEntryResponse(language, text, lexemes, PronunciationGuide.of(language));
     }
 
-    public LexemeView toView(
-            Lexeme lexeme, LexemeForm matched, Map<UUID, List<AudioClip>> clips, List<HomophoneView> homophones) {
+    public LexiconEntryResponse usage(
+            String language, String text, Map<Lexeme, List<Sense>> groups, Map<UUID, List<AudioClip>> clips) {
+        List<LexemeView> lexemes = new ArrayList<>();
+        groups.forEach((lexeme, senses) -> lexemes.add(toView(lexeme, null, clips, List.of(), senses)));
+        return new LexiconEntryResponse(language, text, lexemes, PronunciationGuide.of(language));
+    }
+
+    private LexemeView toView(
+            Lexeme lexeme,
+            LexemeForm matched,
+            Map<UUID, List<AudioClip>> clips,
+            List<HomophoneView> homophones,
+            List<Sense> selected) {
         List<FormView> forms = lexeme.getForms().stream().map(this::toView).toList();
         List<PronunciationView> pronunciations = lexeme.getPronunciations().stream()
                 .map(pronunciation -> toView(pronunciation, clips.getOrDefault(pronunciation.getId(), List.of())))
                 .toList();
-        List<SenseView> senses = lexeme.getSenses().stream().map(this::toView).toList();
+        List<SenseView> senses = selected.stream().map(this::toView).toList();
         List<RelationView> relations =
                 lexeme.getRelations().stream().map(this::toView).toList();
         List<PartView> parts = lexeme.getParts().stream().map(this::toView).toList();

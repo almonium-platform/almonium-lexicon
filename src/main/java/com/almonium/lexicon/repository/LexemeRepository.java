@@ -219,16 +219,31 @@ public interface LexemeRepository extends JpaRepository<Lexeme, UUID> {
                 from matches m
                 order by lower(m.headword), m.exact_match desc, m.via_form,
                          (select count(*) from lexicon.sense s where s.lexeme_id = m.id) desc
+            ), phrases as materialized (
+                select distinct on (u.normalized) u.normalized, u.phrase
+                from lexicon.usage_phrase u
+                where u.language = :language and u.normalized like :pattern
+                order by u.normalized
+                limit :limit
             ), candidates as (
                 select b.headword, b.id, b.pos, b.grammar ->> 'gender' as gender, b.zipf,
                        'SERVED_BY_LEXICON' as availability, b.via_form as tier, b.exact_match
                 from best b
                 union all
+                select p.phrase, null, null, null, null, 'SERVED_BY_LEXICON', 2, p.normalized = :exact
+                from phrases p
+                where not exists (select 1 from best b where lower(b.headword) = p.normalized)
+                  and not exists (select 1 from lexicon.lexeme_form f
+                                  where f.language = :language and f.normalized_form = p.normalized)
+                  and not exists (select 1 from lexicon.entry_alias a
+                                  where a.language = :language and a.normalized_alias = p.normalized)
+                union all
                 select s.headword, null, null, null, s.zipf,
                        case when s.approved then 'APPROVED_UNWRITTEN' else 'INDEX_NOT_APPROVED' end,
-                       case when s.approved then 2 else 3 end, s.normalized = :exact
+                       case when s.approved then 3 else 4 end, s.normalized = :exact
                 from lexicon.suggestion_word s
                 where s.language = :language and s.normalized like :pattern
+                  and not exists (select 1 from phrases p where p.normalized = s.normalized)
                   and not exists (select 1 from best b where lower(b.headword) = s.normalized)
                   and not exists (select 1 from lexicon.lexeme_form f
                                   where f.language = s.language and f.normalized_form = s.normalized)
