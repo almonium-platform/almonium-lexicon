@@ -10,6 +10,7 @@ import static org.mockito.Mockito.when;
 
 import com.almonium.lexicon.dto.response.AffixEntry.AffixPattern;
 import com.almonium.lexicon.dto.response.WordFormation;
+import com.almonium.lexicon.repository.FormationStore;
 import com.almonium.lexicon.repository.LexemeRepository;
 import java.io.IOException;
 import java.util.Set;
@@ -21,7 +22,7 @@ class AffixCatalogueTest {
     void reviewedSplitsAndExamplesLinkToWholeGuidesOnlyForExactWords() throws IOException {
         var lexemes = mock(LexemeRepository.class);
         when(lexemes.publishedHeadwords(eq("en"), anyCollection())).thenReturn(Set.of("kind", "happy"));
-        var catalogue = new AffixCatalogue(new JsonMapper(), lexemes);
+        var catalogue = new AffixCatalogue(new JsonMapper(), lexemes, mock(FormationStore.class));
         assertThat(catalogue.formations("EN", "unkind"))
                 .containsExactly(new WordFormation("un-", "prefix", "kind", true));
         assertThat(catalogue.formations("en", "happiness"))
@@ -39,7 +40,7 @@ class AffixCatalogueTest {
     void patternsKeepTheirExamplesAndDoNotLeakBetweenLanguages() throws IOException {
         var lexemes = mock(LexemeRepository.class);
         when(lexemes.publishedHeadwords(eq("en"), anyCollection())).thenReturn(Set.of("happy"));
-        var catalogue = new AffixCatalogue(new JsonMapper(), lexemes);
+        var catalogue = new AffixCatalogue(new JsonMapper(), lexemes, mock(FormationStore.class));
         var entries = catalogue.forLanguage("EN");
         assertThat(entries).isNotEmpty().allMatch(e -> e.language().equals("en"));
         var un =

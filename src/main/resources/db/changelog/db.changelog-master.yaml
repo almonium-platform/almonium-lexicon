@@ -187,3 +187,10 @@ databaseChangeLog:
             path: changes/20261230-usage-search.sql
             relativeToChangelogFile: true
             splitStatements: false
+  - changeSet:
+      id: 20261230-formation
+      author: almonium
+      changes:
+        - sqlFile:
+            path: changes/20261230-formation.sql
+            relativeToChangelogFile: true

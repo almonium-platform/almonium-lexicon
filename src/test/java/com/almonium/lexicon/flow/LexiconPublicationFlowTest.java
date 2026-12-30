@@ -7,6 +7,8 @@ import static org.assertj.core.api.Assertions.tuple;
 import com.almonium.lexicon.ask.Dictionary;
 import com.almonium.lexicon.config.PostgresContainer;
 import com.almonium.lexicon.controller.internal.DictionaryAskController;
+import com.almonium.lexicon.controller.internal.FormationReviewController;
+import com.almonium.lexicon.controller.internal.FormationReviewController.Decision;
 import com.almonium.lexicon.controller.internal.LexiconPublicationController;
 import com.almonium.lexicon.controller.internal.PronunciationClipController;
 import com.almonium.lexicon.controller.open.LexiconClipController;
@@ -76,6 +78,9 @@ class LexiconPublicationFlowTest {
     private static final Instant BUILT_AT = Instant.parse("2026-10-12T10:00:00Z");
 
     @Autowired
+    FormationReviewController formationReview;
+
+    @Autowired
     LexiconPublicationController publishing;
 
     @Autowired
@@ -107,6 +112,7 @@ class LexiconPublicationFlowTest {
 
     @BeforeEach
     void emptyLexicon() {
+        jdbc.update("delete from lexicon.formation");
         jdbc.update("delete from lexicon.lexeme");
         jdbc.update("delete from lexicon.rejected_headword");
         jdbc.update("delete from lexicon.entry_version");
@@ -1445,6 +1451,53 @@ class LexiconPublicationFlowTest {
                 .isInstanceOfSatisfying(
                         ResponseStatusException.class,
                         exception -> assertThat(exception.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST));
+    }
+
+    @Test
+    void automaticFormationsRequireTwoIndependentDecisionsAndSurviveRetries() {
+        var item = publication("program");
+        var lexeme = (ObjectNode) item.path("entry").path("lexemes").get(0);
+        lexeme.putArray("relations")
+                .addObject()
+                .put("type", "derived_from")
+                .put("lemma", "gram")
+                .put("pos", "NOUN");
+        var proposals = ((ObjectNode) item.path("meta")).putArray("formation_candidates");
+        proposals.addObject().put("base", "gram").put("form", "pro-");
+        proposals.addObject().put("base", "gram").put("form", "un-");
+        proposals.addObject().put("base", "unknown").put("form", "un-");
+        assertThat(publishOne(item).accepted()).isTrue();
+        var body = objectMapper.writeValueAsBytes(Map.of("action", "take"));
+        long ts = Instant.now().getEpochSecond();
+        assertThatThrownBy(() -> formationReview.take(ts, "invalid", body)).isInstanceOf(ResponseStatusException.class);
+        var first = formationReview.take(ts, sign(ts, body), body).getFirst();
+        assertThat(first.entries()).hasSize(2);
+        assertThat(first.reviewer()).isEqualTo("opus");
+        assertThat(formationReview.take(ts, sign(ts, body), body)).isEmpty();
+        jdbc.update("update lexicon.formation set due=now()");
+        assertThat(formationReview.take(ts, sign(ts, body), body)).containsExactly(first);
+        assertThat(finish(new Decision(first, List.of(1)))).isTrue();
+        assertThat(finish(new Decision(first, List.of(2)))).isFalse();
+        assertThat(ask("formations", List.of("en", "program")).isEmpty()).isTrue();
+        var second = formationReview.take(ts, sign(ts, body), body).getFirst();
+        assertThat(second.reviewer()).isEqualTo("astra");
+        assertThat(second.entries()).containsExactly(first.entries().getFirst());
+        assertThatThrownBy(() -> finish(new Decision(second, List.of(2)))).isInstanceOf(ResponseStatusException.class);
+        assertThat(finish(new Decision(second, List.of(1)))).isTrue();
+        assertThat(publishOne(item).accepted()).isTrue();
+        assertThat(formationReview.take(ts, sign(ts, body), body)).isEmpty();
+        var links = ask("formations", List.of("en", "program"));
+        assertThat(links.size()).isOne();
+        assertThat(links.get(0).path("form").asString()).isEqualTo("pro-");
+        proposals.removeAll();
+        assertThat(publishOne(item).accepted()).isTrue();
+        assertThat(ask("formations", List.of("en", "program")).isEmpty()).isTrue();
+    }
+
+    private boolean finish(Decision decision) {
+        var body = objectMapper.writeValueAsBytes(decision);
+        long ts = Instant.now().getEpochSecond();
+        return formationReview.finish(ts, sign(ts, body), body).get("accepted");
     }
 
     private JsonNode ask(String question, List<Object> with) {

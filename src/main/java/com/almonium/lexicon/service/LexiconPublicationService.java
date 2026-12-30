@@ -62,6 +62,7 @@ public class LexiconPublicationService {
     private final EntryVersionRepository entryVersionRepository;
     private final EntryAliasRepository aliasRepository;
     private final WantedWords wantedWords;
+    private final AffixCatalogue catalogue;
 
     public EntryPublicationResult publish(EntryPublication publication) {
         EntryDocument entry = publication.entry();
@@ -115,6 +116,7 @@ public class LexiconPublicationService {
         writeAliases(entry);
         recordVerdict(entry, publication, now);
         recordVersion(entry, publication, now);
+        catalogue.propose(publication, standing.isEmpty());
         wantedWords.written(language, headword);
         return EntryPublicationResult.accepted(language, headword, placements.size());
     }

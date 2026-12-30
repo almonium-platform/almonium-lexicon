@@ -1,9 +1,12 @@
 package com.almonium.lexicon.service;
 
+import com.almonium.lexicon.dto.request.EntryPublication;
 import com.almonium.lexicon.dto.response.AffixEntry;
 import com.almonium.lexicon.dto.response.AffixEntry.AffixExample;
 import com.almonium.lexicon.dto.response.AffixEntry.AffixPattern;
 import com.almonium.lexicon.dto.response.WordFormation;
+import com.almonium.lexicon.repository.FormationStore;
+import com.almonium.lexicon.repository.FormationStore.Split;
 import com.almonium.lexicon.repository.LexemeRepository;
 import java.io.BufferedReader;
 import java.io.IOException;
@@ -30,8 +33,11 @@ public class AffixCatalogue {
 
     private final Map<String, Map<String, List<Part>>> byWord = new HashMap<>();
     private final LexemeRepository lexemes;
+    private final FormationStore reviews;
+    private final Map<String, Map<String, AffixEntry>> guides;
 
-    public AffixCatalogue(ObjectMapper mapper, LexemeRepository lexemes) throws IOException {
+    public AffixCatalogue(ObjectMapper mapper, LexemeRepository lexemes, FormationStore reviews) throws IOException {
+        this.reviews = reviews;
         this.lexemes = lexemes;
         try (var source = new ClassPathResource("lexicon/affixes.json").getInputStream()) {
             List<AffixEntry> all = mapper.readerForListOf(AffixEntry.class)
@@ -46,7 +52,7 @@ public class AffixCatalogue {
                 }
             }
         }
-        var guides = entries.entrySet().stream()
+        guides = entries.entrySet().stream()
                 .collect(Collectors.toMap(
                         Map.Entry::getKey,
                         e -> e.getValue().stream().collect(Collectors.toMap(AffixEntry::form, guide -> guide))));
@@ -72,11 +78,48 @@ public class AffixCatalogue {
         if (!parts.contains(part)) parts.add(part);
     }
 
+    /** Only proposals tied to this accepted word's explicit bases can enter the review queue. */
+    public void propose(EntryPublication publication, boolean first) {
+        if (!(publication.meta().get("formation_candidates") instanceof List<?> candidates)) return;
+        var entry = publication.entry();
+        var word = entry.headword();
+        var language = entry.language();
+        var bases = entry.lexemes().stream()
+                .filter(x -> "word".equals(x.kind())
+                        && word.equals(x.lemma())
+                        && !"PROPN".equals(x.pos())
+                        && !x.senses().isEmpty())
+                .flatMap(x -> x.relations().stream())
+                .map(r -> r.lemma())
+                .collect(Collectors.toSet());
+        var known = byWord.getOrDefault(language, Map.of()).getOrDefault(word, List.of());
+        var proposals = new ArrayList<Split>();
+        for (var candidate : candidates) {
+            if (!(candidate instanceof Map<?, ?> row)
+                    || !(row.get("base") instanceof String base)
+                    || !(row.get("form") instanceof String form)
+                    || !bases.contains(base)
+                    || base.isBlank()
+                    || base.equalsIgnoreCase(word)) continue;
+            var guide = guides.getOrDefault(language, Map.of()).get(form);
+            if (guide != null && !known.contains(new Part(form, guide.kind(), base))) {
+                proposals.add(new Split(word, base, form));
+            }
+        }
+        reviews.replace(language, word, proposals, first);
+    }
+
     /** Exact spelling and case only. A missing base stays readable without a dead link. */
     public List<WordFormation> formations(String language, String word) {
         var code = language.toLowerCase(Locale.ROOT);
-        var parts = byWord.getOrDefault(code, Map.of()).get(word);
-        if (parts == null) return List.of();
+        var parts = new ArrayList<>(byWord.getOrDefault(code, Map.of()).getOrDefault(word, List.of()));
+        for (var split : reviews.approved(code, word)) {
+            var guide = guides.getOrDefault(code, Map.of()).get(split.form());
+            if (guide == null) continue;
+            var part = new Part(split.form(), guide.kind(), split.base());
+            if (!parts.contains(part)) parts.add(part);
+        }
+        if (parts.isEmpty()) return List.of();
         var published =
                 lexemes.publishedHeadwords(code, parts.stream().map(Part::base).toList());
         return parts.stream()
