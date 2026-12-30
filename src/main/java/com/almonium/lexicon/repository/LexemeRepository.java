@@ -149,18 +149,20 @@ public interface LexemeRepository extends JpaRepository<Lexeme, UUID> {
             """)
     List<Lexeme> findByLanguageAndWordIn(@Param("language") String language, @Param("words") Collection<String> words);
 
-    /**
-     * The lexemes of the entries that answer for a spelling which is not a headword itself: colour finds color,
-     * signed finds sign.
-     */
+    /** Keep the recorded capitalization of each alias, including those declared only on the entry. */
     @Query("""
-            select l from Lexeme l
-            where l.language = :language
-              and l.headword in (select a.headword from EntryAlias a
-                                 where a.language = :language and a.normalizedAlias = :normalized)
+            select l as lexeme, a.alias as spelling
+            from EntryAlias a join Lexeme l on l.language = a.language and l.headword = a.headword
+            where a.language = :language and a.normalizedAlias = :normalized
             order by l.lemma, l.position, l.pos, l.homographNo
             """)
-    List<Lexeme> findByLanguageAndAlias(@Param("language") String language, @Param("normalized") String normalized);
+    List<AliasMatch> findByLanguageAndAlias(@Param("language") String language, @Param("normalized") String normalized);
+
+    interface AliasMatch {
+        Lexeme getLexeme();
+
+        String getSpelling();
+    }
 
     /**
      * Other languages in the lexicon that answer for a normalised word, ordered by how directly they name it

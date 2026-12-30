@@ -904,6 +904,74 @@ class LexiconPublicationFlowTest {
     }
 
     @Test
+    void anExactNameSpellingComesBeforeANounOrAFormWithoutBringingItsWholeEntry() {
+        ObjectNode ordinary = entry("antenna");
+        ordinary.put("headword", "Erika");
+        ObjectNode noun = (ObjectNode) ordinary.path("lexemes").get(0);
+        noun.put("lemma", "Erika");
+        ((ObjectNode) noun.path("forms").get(0)).put("form", "morais");
+        assertThat(publishOne(publication(ordinary, meta("antenna"))).accepted())
+                .isTrue();
+
+        ObjectNode names = entry("program");
+        names.put("headword", "Erica");
+        ObjectNode first = (ObjectNode) names.path("lexemes").get(0);
+        first.put("lemma", "Erica").put("pos", "PROPN");
+        first.putArray("spellings").addObject().put("text", "Erica");
+        ((ArrayNode) first.get("spellings")).addObject().put("text", "Erika");
+        ObjectNode other = (ObjectNode) names.path("lexemes").get(1);
+        other.put("lemma", "Moraes").put("pos", "PROPN");
+        other.putArray("spellings").addObject().put("text", "Moraes");
+        ((ArrayNode) other.get("spellings")).addObject().put("text", "Morais");
+        assertThat(publishOne(publication(names, meta("program"))).message()).isNull();
+
+        assertThat(lookup("en", "Erika").lexemes())
+                .extracting(LexemeView::lemma)
+                .containsExactly("Erica", "Erika");
+        assertThat(lookup("en", "erika").lexemes())
+                .extracting(LexemeView::lemma)
+                .containsExactly("Erika");
+        var form = lookup("en", "Morais").lexemes();
+        assertThat(form).extracting(LexemeView::lemma).containsExactly("Moraes", "Erika");
+        assertThat(form.getLast().matchedForm().form()).isEqualTo("morais");
+
+        noun.put("pos", "PROPN");
+        assertThat(publishOne(publication(ordinary, meta("antenna"))).accepted())
+                .isTrue();
+        assertThat(lookup("en", "Erika").lexemes())
+                .extracting(LexemeView::lemma)
+                .containsExactly("Erika", "Erica");
+    }
+
+    @Test
+    void capitalizedAliasesRankTheMatchingNameBeforeTheRestOfTheEntry() {
+        ObjectNode entry = entry("program");
+        entry.put("headword", "Per");
+        ObjectNode noun = (ObjectNode) entry.path("lexemes").get(0);
+        noun.put("lemma", "per");
+        noun.remove("spellings");
+        ObjectNode name = (ObjectNode) entry.path("lexemes").get(1);
+        name.put("lemma", "Per").put("pos", "PROPN");
+        name.putArray("spellings").addObject().put("text", "Per");
+        ((ArrayNode) name.get("spellings")).addObject().put("text", "Pär");
+        entry.putArray("aliases").add("Pehr").add("ordinary");
+        assertThat(publishOne(publication(entry, meta("program"))).message()).isNull();
+
+        for (String written : List.of("Pa\u0308r", "Pehr")) {
+            assertThat(lookup("en", written).lexemes())
+                    .as(written)
+                    .extracting(LexemeView::lemma)
+                    .containsExactly("Per", "per");
+        }
+        for (String written : List.of("pär", "Ordinary")) {
+            assertThat(lookup("en", written).lexemes())
+                    .as(written)
+                    .extracting(LexemeView::lemma)
+                    .containsExactly("per", "Per");
+        }
+    }
+
+    @Test
     void ofTwoLexemesThatDifferByTheirCapitalsTheOneWrittenAsTheReaderWroteItIsFirst() {
         publishOne(publication("antenna"));
         ObjectNode entry = entry("antenna");

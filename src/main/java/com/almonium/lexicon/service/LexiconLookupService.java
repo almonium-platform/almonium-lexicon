@@ -12,6 +12,7 @@ import com.almonium.lexicon.model.enums.LexiconMissKind;
 import com.almonium.lexicon.repository.AudioClipRepository;
 import com.almonium.lexicon.repository.LexemeFormRepository;
 import com.almonium.lexicon.repository.LexemeRepository;
+import com.almonium.lexicon.repository.LexemeRepository.AliasMatch;
 import com.almonium.lexicon.repository.SpellingStore;
 import com.almonium.lexicon.repository.SpellingStore.Near;
 import com.almonium.lexicon.repository.SpellingStore.Spelling;
@@ -37,7 +38,8 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * Resolves a reader's word to its lexemes: those it names directly, by headword or lemma, come first; then those it
  * is an inflected form of, each remembering which form matched, and where it names none, the words the index of
- * spellings knows it as a form of besides. A word that is neither is looked for among the
+ * spellings knows it as a form of besides. An exact capitalized spelling of a name also competes with those
+ * readings (Erika under Erica alongside erika). A word that is neither is looked for among the
  * spellings other entries answer for (colour under color, signed under sign), then with its accents set aside (cafe
  * under café), and last in the index of spellings, which knows the forms no entry lists (walked under walk) and the
  * forms of those forms (opérée under opéré under opérer). What even the index does not lead anywhere may be two words
@@ -165,7 +167,9 @@ public class LexiconLookupService {
         Map<Lexeme, LexemeForm> matches = wordAndPoint(language, written)
                 .filter(found -> !found.abbreviations().isEmpty())
                 .map(found -> {
-                    Map<Lexeme, LexemeForm> both = new LinkedHashMap<>(found.word());
+                    String word = written.substring(0, written.length() - 1);
+                    Map<Lexeme, LexemeForm> both =
+                            withAliases(language, WordNormalizer.normalize(word), word, found.word());
                     found.abbreviations().forEach(lexeme -> both.putIfAbsent(lexeme, null));
                     return both;
                 })
@@ -183,12 +187,8 @@ public class LexiconLookupService {
      * "US", us before US for "us", and for "Us", which begins a sentence, the word in small letters.
      */
     private Map<Lexeme, LexemeForm> matchesOf(String language, String normalized, String written) {
-        Map<Lexeme, LexemeForm> matches = named(language, normalized, written);
-        if (matches.isEmpty()) {
-            for (Lexeme lexeme : lexemeRepository.findByLanguageAndAlias(language, normalized)) {
-                matches.put(lexeme, null);
-            }
-        }
+        Map<Lexeme, LexemeForm> matches =
+                withAliases(language, normalized, written, named(language, normalized, written));
         if (matches.isEmpty()) {
             for (Lexeme lexeme : lexemeRepository.findByLanguageAndFoldedWord(language, normalized)) {
                 matches.put(lexeme, null);
@@ -222,6 +222,51 @@ public class LexiconLookupService {
                     .ifPresent(word -> matches.putAll(matchesOf(language, word, word)));
         }
         return matches;
+    }
+
+    /**
+     * A spelling belongs to one lexeme, whereas an alias points to its whole entry. Where a word or form
+     * already matched, add only a name that explicitly lists the spelling the reader used. This keeps
+     * unrelated senses of Erica and the preposition under Per out of Erika and Pär.
+     *
+     * With no direct match, keep the whole alias answer. An entry may give the only evidence for a name
+     * (Rouen under ruão), so use its capitalization if no lexeme claims the spelling.
+     */
+    private Map<Lexeme, LexemeForm> withAliases(
+            String language, String normalized, String written, Map<Lexeme, LexemeForm> direct) {
+        boolean capitalized = startsWithACapital(written);
+        if (!direct.isEmpty() && !capitalized) return direct;
+        List<AliasMatch> aliases = lexemeRepository.findByLanguageAndAlias(language, normalized);
+        if (aliases.isEmpty()) return direct;
+
+        Map<Lexeme, LexemeForm> result = new LinkedHashMap<>();
+        if (capitalized) {
+            // Keep a name written exactly as its lemma ahead of alternate spellings of other names.
+            direct.keySet().stream()
+                    .filter(l -> "PROPN".equals(l.getPos()) && written.equals(l.getLemma()))
+                    .forEach(l -> result.put(l, null));
+            boolean entryOnly =
+                    direct.isEmpty() && aliases.stream().noneMatch(a -> listsSpelling(a.getLexeme(), written));
+            for (AliasMatch alias : aliases) {
+                Lexeme lexeme = alias.getLexeme();
+                if ("PROPN".equals(lexeme.getPos())
+                        && written.equals(alias.getSpelling())
+                        && (entryOnly || listsSpelling(lexeme, written))) {
+                    result.put(lexeme, null);
+                }
+            }
+        }
+        if (direct.isEmpty()) {
+            aliases.forEach(alias -> result.put(alias.getLexeme(), null));
+        } else {
+            result.putAll(direct);
+        }
+        return result;
+    }
+
+    private static boolean listsSpelling(Lexeme lexeme, String written) {
+        return lexeme.getSpellings() != null
+                && lexeme.getSpellings().stream().anyMatch(s -> written.equals(s.get("text")));
     }
 
     /**
@@ -308,7 +353,10 @@ public class LexiconLookupService {
             return entries;
         }
         for (String lemma : spelling.lemmas()) {
-            entries = lexemeRepository.findByLanguageAndAlias(language, WordNormalizer.normalize(lemma));
+            entries = lexemeRepository.findByLanguageAndAlias(language, WordNormalizer.normalize(lemma)).stream()
+                    .map(AliasMatch::getLexeme)
+                    .distinct()
+                    .toList();
             if (entries.isEmpty()) {
                 entries = entriesOf(language, wordsBehind(language, lemma));
             }
