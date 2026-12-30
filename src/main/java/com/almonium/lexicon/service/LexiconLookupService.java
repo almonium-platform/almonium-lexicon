@@ -120,7 +120,7 @@ public class LexiconLookupService {
                                 .exact(language, WordNormalizer.normalize(text))
                                 .isPresent())
                 || lookup(language, text).isPresent()
-                || infinitive(language, text).isPresent();
+                || verbPhrase(language, text).isPresent();
     }
 
     /** What a word names and the abbreviations written as the word with its point. */
@@ -169,7 +169,7 @@ public class LexiconLookupService {
 
     /** Search can also open a usage under its parent. WantedWords still checks for an entry of its own. */
     public Optional<LexiconEntryResponse> search(String language, String text) {
-        return lookup(language, text).or(() -> usageOf(language, text)).or(() -> infinitive(language, text));
+        return lookup(language, text).or(() -> usageOf(language, text)).or(() -> verbPhrase(language, text));
     }
 
     private Optional<LexiconEntryResponse> usageOf(String language, String text) {
@@ -180,9 +180,10 @@ public class LexiconLookupService {
         return Optional.of(mapper.usage(language, text, groups, clipsOf(groups.keySet())));
     }
 
-    private Optional<LexiconEntryResponse> infinitive(String language, String text) {
-        return Infinitive.parse(language, text).flatMap(parsed -> {
-            String bare = parsed.bare();
+    private Optional<LexiconEntryResponse> verbPhrase(String language, String text) {
+        var parsed = Infinitive.parse(language, text);
+        if (parsed.isPresent()) {
+            String bare = parsed.get().bare();
             Map<Lexeme, LexemeForm> verbs = new LinkedHashMap<>();
             baseVerbs(language, bare).forEach(verb -> verbs.put(verb, null));
             if (!verbs.isEmpty()) {
@@ -190,7 +191,21 @@ public class LexiconLookupService {
                         mapper.toResponse(language, bare, verbs, clipsOf(verbs.keySet()), homophonesOf(verbs)));
             }
             return startsWithVerb(language, bare) ? usageOf(language, bare) : Optional.empty();
-        });
+        }
+        return basePhrases(language, text)
+                .map(phrase -> usageOf(language, phrase))
+                .flatMap(Optional::stream)
+                .findFirst();
+    }
+
+    /** Change just the opening verb. Everything after it must still match an indexed phrase. */
+    private Stream<String> basePhrases(String language, String text) {
+        String written = asWritten(text);
+        int space = written.indexOf(' ');
+        if (space <= 0) return Stream.empty();
+        String first = WordNormalizer.normalize(written.substring(0, space));
+        String rest = written.substring(space);
+        return usage.verbBases(language, first).stream().map(base -> base + rest);
     }
 
     // A usage may be filed only under its noun, as in "marry into the royal family".
@@ -674,19 +689,40 @@ public class LexiconLookupService {
     /** Up to {@code limit} headwords beginning with {@code prefix}, glossed in {@code fluent} where the entry can. */
     public List<LexiconSuggestion> suggest(String language, String prefix, String fluent, int limit) {
         var direct = suggestions(language, prefix, fluent, limit, false, true);
-        var parsed = Infinitive.parse(language, prefix).filter(it -> it.bare().length() >= 2);
-        if (parsed.isEmpty()) return direct;
-        var infinitive = parsed.get();
-        var verbs = suggestions(
-                language, infinitive.bare(), fluent, limit, true, startsWithVerb(language, infinitive.bare()));
+        var parsed = Infinitive.parse(language, prefix);
+        List<LexiconSuggestion> alternatives;
+        if (parsed.isPresent()) {
+            var infinitive = parsed.get();
+            String bare = infinitive.bare();
+            if (bare.length() < 2) return direct;
+            alternatives = suggestions(language, bare, fluent, limit, true, startsWithVerb(language, bare)).stream()
+                    .map(verb -> new LexiconSuggestion(
+                            infinitive.marker() + " " + verb.headword(),
+                            verb.pos(),
+                            verb.gender(),
+                            verb.gloss(),
+                            verb.zipf()))
+                    .toList();
+        } else {
+            String written = asWritten(prefix);
+            int space = written.indexOf(' ');
+            if (space <= 0) return direct;
+            String first = written.substring(0, space);
+            alternatives = basePhrases(language, written)
+                    .flatMap(base -> usage.completions(language, prefixPattern(base), limit).stream())
+                    .map(phrase -> new LexiconSuggestion(
+                            first + phrase.substring(phrase.indexOf(' ')), null, null, null, null))
+                    .distinct()
+                    .limit(limit)
+                    .toList();
+        }
+        if (alternatives.isEmpty()) return direct;
         Map<String, LexiconSuggestion> rows = new LinkedHashMap<>();
         direct.forEach(row -> rows.put(WordNormalizer.normalize(row.headword()), row));
-        for (var verb : verbs) {
-            String spelling = infinitive.marker() + " " + verb.headword();
-            var marked = new LexiconSuggestion(spelling, verb.pos(), verb.gender(), verb.gloss(), verb.zipf());
+        for (var verb : alternatives) {
             rows.merge(
-                    WordNormalizer.normalize(spelling),
-                    marked,
+                    WordNormalizer.normalize(verb.headword()),
+                    verb,
                     (existing, fallback) -> "SERVED_BY_LEXICON".equals(existing.availability()) ? existing : fallback);
         }
         String exact = WordNormalizer.normalize(prefix);
@@ -697,13 +733,16 @@ public class LexiconLookupService {
                 .toList();
     }
 
+    private static String prefixPattern(String prefix) {
+        return WordNormalizer.normalize(prefix).replaceAll("([\\\\%_])", "\\\\$1") + "%";
+    }
+
     private List<LexiconSuggestion> suggestions(
             String language, String prefix, String fluent, int limit, boolean verbsOnly, boolean includeUsage) {
-        String escaped = WordNormalizer.normalize(prefix).replaceAll("([\\\\%_])", "\\\\$1");
         return lexemeRepository
                 .suggest(
                         language,
-                        escaped + "%",
+                        prefixPattern(prefix),
                         WordNormalizer.normalize(prefix),
                         fluent,
                         limit,

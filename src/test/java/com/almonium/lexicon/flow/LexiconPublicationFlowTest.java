@@ -234,6 +234,40 @@ class LexiconPublicationFlowTest {
         jdbc.update("delete from lexicon.entry_version");
         jdbc.update("delete from lexicon.entry_alias");
         jdbc.update("delete from lexicon.suggestion_word");
+        jdbc.update("delete from lexicon.spelling");
+    }
+
+    @Test
+    void matchesAnInflectedOpeningVerbFromListedFormsOrSpellingsOnlyWhenTheRestMatches() {
+        publishBatch(publication("program"), publication("antenna"));
+        jdbc.update("""
+                update lexicon.sense set collocations = '["program an antenna", "program the radio", "programmed the radio", "antenna on TV"]'
+                where sense_key = ?
+                """, RADIO_SENSE);
+        jdbc.update("""
+                insert into lexicon.spelling (language, spelling, flags, lemmas, build) values
+                ('en', 'programs', 'F', '["program"]', 'test'),
+                ('en', 'antennas', 'F', '["antenna"]', 'test')
+                """);
+        for (String form : List.of("programmed", "programming", "programs")) {
+            String phrase = form + " an antenna";
+            var match = lookup("en", phrase);
+            assertThat(match.text()).isEqualTo("program an antenna");
+            assertThat(match.usageMatch()).isTrue();
+            assertThat(match.lexemes()).extracting(LexemeView::headword).containsExactly("antenna");
+            assertThat(lookups.recognizes("en", phrase)).isTrue();
+            assertThat(lookups.publishedEntry("en", phrase)).isEmpty();
+            assertThat(suggestions("en", form + " an", "uk"))
+                    .containsExactly(new LexiconSuggestion(phrase, null, null, null, null));
+        }
+        assertThat(lookup("en", "PROGRAMMED sth to do sth").text()).isEqualTo("program sth to do sth");
+        assertThat(lookup("en", "programmed the radio").text()).isEqualTo("programmed the radio");
+        assertThat(suggestions("en", "programmed the", "uk")).hasSize(1);
+        assertThat(suggestions("en", "programmed _n", "uk")).isEmpty();
+        for (String miss : List.of("antennas on TV", "programmed an aerial", "to programmed an antenna")) {
+            assertThat(lookups.search("en", miss)).as(miss).isEmpty();
+            assertThat(lookups.recognizes("en", miss)).as(miss).isFalse();
+        }
     }
 
     @Test
