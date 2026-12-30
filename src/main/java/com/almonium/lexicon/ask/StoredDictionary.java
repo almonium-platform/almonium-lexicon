@@ -46,6 +46,11 @@ public class StoredDictionary implements Dictionary {
     private final DeckSenseStore decks;
 
     @Override
+    public DeckCount deckCount(String language, Map<String, List<String>> rules) {
+        return decks.count(language, rules);
+    }
+
+    @Override
     public DeckPage deck(String language, String fluent, Map<String, List<String>> rules, int offset, int limit) {
         return decks.page(language, fluent, rules, offset, limit);
     }

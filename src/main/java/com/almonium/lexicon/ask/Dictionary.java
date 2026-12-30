@@ -27,6 +27,10 @@ import java.util.UUID;
  */
 public interface Dictionary {
     /** Page through live dictionary meanings, in level and frequency order. */
+    DeckCount deckCount(String language, Map<String, List<String>> rules);
+
+    record DeckCount(long words, long meanings) {}
+
     DeckPage deck(String language, String fluent, Map<String, List<String>> rules, int offset, int limit);
 
     record DeckPage(long total, List<DeckSense> items) {}

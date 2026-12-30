@@ -180,6 +180,13 @@ class LexiconPublicationFlowTest {
                         .path("total")
                         .asInt())
                 .isZero();
+        var filtered = ask("deckCount", List.of("en", rules));
+        assertThat(filtered.path("words").asInt()).isOne();
+        assertThat(filtered.path("meanings")).isEqualTo(found.path("total"));
+        assertThat(ask("deckCount", List.of("de", rules)).path("words").asInt()).isZero();
+        var all = ask("deckCount", List.of("en", Map.of("kind", List.of("word"))));
+        assertThat(all.path("words").asInt()).isOne();
+        assertThat(all.path("meanings").asInt()).isEqualTo(2);
         var second = ask("deck", List.of("en", "uk", Map.of("kind", List.of("word")), 1, 1));
         assertThat(second.path("total").asInt()).isEqualTo(2);
         assertThat(second.path("items").get(0).path("key").asString()).isEqualTo(INSECT_SENSE.toString());
@@ -1608,6 +1615,7 @@ class LexiconPublicationFlowTest {
         questions.put("matchingLanguages", List.of("fr", "antenna"));
         questions.put("suggest", Arrays.asList("en", "ant", null, 5));
         questions.put("sample", List.of("en", "uk", 5));
+        questions.put("deckCount", List.of("en", Map.of("level", List.of("B2"))));
         questions.put("deck", List.of("en", "de", Map.of("level", List.of("B2")), 0, 20));
         questions.put("readings", List.of("en", "en-GB"));
         questions.put("detail", Arrays.asList("en", "en-GB", "antenna", null));
