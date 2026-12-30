@@ -66,7 +66,7 @@ public class LexiconEntryMapper {
             String language, String text, Map<Lexeme, List<Sense>> groups, Map<UUID, List<AudioClip>> clips) {
         List<LexemeView> lexemes = new ArrayList<>();
         groups.forEach((lexeme, senses) -> lexemes.add(toView(lexeme, null, clips, List.of(), senses)));
-        return new LexiconEntryResponse(language, text, lexemes, PronunciationGuide.of(language));
+        return new LexiconEntryResponse(language, text, lexemes, PronunciationGuide.of(language), true);
     }
 
     private LexemeView toView(

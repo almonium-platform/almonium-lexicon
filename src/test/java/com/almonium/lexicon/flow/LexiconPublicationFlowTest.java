@@ -125,6 +125,8 @@ class LexiconPublicationFlowTest {
         assertThat(lookups.recognizes("fr", "a program on TV")).isFalse();
         assertThat(lookups.publishedEntry("en", "a program on TV")).isEmpty();
         var usage = lookup("en", "A program on tv");
+        assertThat(usage.usageMatch()).isTrue();
+        assertThat(lookup("en", "program").usageMatch()).isFalse();
         assertThat(usage.text()).isEqualTo("A program on tv");
         assertThat(usage.lexemes()).singleElement().satisfies(word -> {
             assertThat(word.headword()).isEqualTo("program");

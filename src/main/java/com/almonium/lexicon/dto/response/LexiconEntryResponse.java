@@ -14,8 +14,14 @@ import java.util.UUID;
  * {@code pronunciationGuide} is what tells a learner how a word of this language is said: {@code transcription},
  * {@code stress} (the word with its stress marked, a reading's {@code reading}), {@code spelling} or {@code reading}
  * (kana, pinyin); null for a language the dictionary has no word of.
+ * A usage match lists the parents of a phrase. Each distinct headword owns its own dictionary sheet.
  */
-public record LexiconEntryResponse(String language, String text, List<LexemeView> lexemes, String pronunciationGuide) {
+public record LexiconEntryResponse(
+        String language, String text, List<LexemeView> lexemes, String pronunciationGuide, boolean usageMatch) {
+
+    public LexiconEntryResponse(String language, String text, List<LexemeView> lexemes, String pronunciationGuide) {
+        this(language, text, lexemes, pronunciationGuide, false);
+    }
 
     public LexiconEntryResponse(String language, String text, List<LexemeView> lexemes) {
         this(language, text, lexemes, null);
