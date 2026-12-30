@@ -205,9 +205,9 @@ public class LexiconLookupService {
         Map<Lexeme, LexemeForm> matches =
                 withAliases(language, normalized, written, named(language, normalized, written));
         if (matches.isEmpty()) {
-            for (Lexeme lexeme : lexemeRepository.findByLanguageAndFoldedWord(language, normalized)) {
-                matches.put(lexeme, null);
-            }
+            lexemeRepository.findByLanguageAndFoldedWord(language, normalized).stream()
+                    .sorted(spellingOrder(written, normalized))
+                    .forEach(lexeme -> matches.put(lexeme, null));
             for (LexemeForm form : formRepository.findByLanguageAndFoldedForm(language, normalized)) {
                 matches.putIfAbsent(form.getLexeme(), form);
             }
@@ -249,7 +249,7 @@ public class LexiconLookupService {
      */
     private Map<Lexeme, LexemeForm> withAliases(
             String language, String normalized, String written, Map<Lexeme, LexemeForm> direct) {
-        boolean capitalized = startsWithACapital(written);
+        boolean capitalized = written.codePoints().anyMatch(Character::isUpperCase);
         if (!direct.isEmpty() && !capitalized) return direct;
         List<AliasMatch> aliases = lexemeRepository.findByLanguageAndAlias(language, normalized);
         if (aliases.isEmpty()) return direct;
@@ -285,15 +285,26 @@ public class LexiconLookupService {
     }
 
     /**
+     * A variant used as the entry headword (Oxford under Oksford) has no alias row. Check the
+     * spelling on the lexeme itself. Keep the same order after folding, since lowercasing İ in Java
+     * can produce a combining dot that PostgreSQL's lower() omits.
+     */
+    private static Comparator<Lexeme> spellingOrder(String written, String normalized) {
+        return Comparator.comparingInt(lexeme -> {
+            if (lexeme.getLemma().equals(written)) return 0;
+            if ("PROPN".equals(lexeme.getPos()) && listsSpelling(lexeme, written)) return 1;
+            return lexeme.getLemma().equals(normalized) ? 2 : 3;
+        });
+    }
+
+    /**
      * What the word names without a second guess: its lexemes by headword or lemma, then those it is a listed form
      * of, and the forms no entry lists beside them.
      */
     private Map<Lexeme, LexemeForm> named(String language, String normalized, String written) {
         Map<Lexeme, LexemeForm> matches = new LinkedHashMap<>();
         lexemeRepository.findByLanguageAndNormalizedWord(language, normalized).stream()
-                .sorted(Comparator.comparingInt(lexeme -> lexeme.getLemma().equals(written)
-                        ? 0
-                        : lexeme.getLemma().equals(normalized) ? 1 : 2))
+                .sorted(spellingOrder(written, normalized))
                 .forEach(lexeme -> matches.put(lexeme, null));
         for (LexemeForm form : formRepository.findByLanguageAndNormalizedFormOrderByPosition(language, normalized)) {
             if (!matches.containsKey(form.getLexeme())) {

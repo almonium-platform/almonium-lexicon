@@ -1024,6 +1024,51 @@ class LexiconPublicationFlowTest {
     }
 
     @Test
+    void anExactNameVariantWinsEvenWhenTheEntryUsesItAsItsHeadword() {
+        publishHomonyms("Oxford", "Oksford", "oksford", "Oxford");
+        assertThat(lookup("en", "Oxford").lexemes())
+                .extracting(LexemeView::lemma)
+                .containsExactly("Oksford", "oksford");
+        assertThat(lookup("en", "oxford").lexemes())
+                .extracting(LexemeView::lemma)
+                .containsExactly("oksford", "Oksford");
+    }
+
+    @Test
+    void aNameSpellingMayBeginWithALowercaseWord() {
+        publishHomonyms("Mont-Blanc", "Mont-Blanc", "mont-blanc", "mont Blanc");
+        assertThat(lookup("en", "mont Blanc").lexemes())
+                .extracting(LexemeView::lemma)
+                .containsExactly("Mont-Blanc", "mont-blanc");
+        assertThat(lookup("en", "mont blanc").lexemes())
+                .extracting(LexemeView::lemma)
+                .containsExactly("mont-blanc", "Mont-Blanc");
+    }
+
+    @Test
+    void aDottedCapitalIMatchesTheExactLemmaEvenWhenLowercasingDiffersInPostgres() {
+        publishHomonyms("İskender", "İskender", "iskender", "Iskender");
+        assertThat(lookup("en", "İskender").lexemes())
+                .extracting(LexemeView::lemma)
+                .containsExactly("İskender", "iskender");
+        assertThat(lookup("en", "iskender").lexemes().getFirst().lemma()).isEqualTo("iskender");
+    }
+
+    private void publishHomonyms(String headword, String lemma, String ordinary, String spelling) {
+        ObjectNode entry = entry("program");
+        entry.put("headword", headword);
+        ObjectNode noun = (ObjectNode) entry.path("lexemes").get(0);
+        noun.put("lemma", ordinary);
+        noun.remove("spellings");
+        ObjectNode name = (ObjectNode) entry.path("lexemes").get(1);
+        name.put("lemma", lemma).put("pos", "PROPN");
+        ArrayNode variants = name.putArray("spellings");
+        variants.addObject().put("text", lemma);
+        variants.addObject().put("text", spelling);
+        assertThat(publishOne(publication(entry, meta("program"))).message()).isNull();
+    }
+
+    @Test
     void ofTwoLexemesThatDifferByTheirCapitalsTheOneWrittenAsTheReaderWroteItIsFirst() {
         publishOne(publication("antenna"));
         ObjectNode entry = entry("antenna");
