@@ -918,10 +918,38 @@ class LexiconPublicationFlowTest {
 
         ObjectNode entry = entry("antenna");
         entry.put("headword", "antennae");
-        publishOne(publication(entry, meta("antenna")));
+        // The replacement has its own lexeme. It cannot take antenna's noun.
+        ObjectNode noun = (ObjectNode) entry.path("lexemes").get(0);
+        noun.put("lemma", "antennae").put("id", UUID.randomUUID().toString());
+        noun.get("senses")
+                .forEach(sense ->
+                        ((ObjectNode) sense).put("id", UUID.randomUUID().toString()));
+        assertThat(publishOne(publication(entry, meta("antenna"))).accepted()).isTrue();
         assertThat(jdbc.queryForObject("select count(*) from lexicon.rejected_headword", Integer.class))
                 .isZero();
-        assertThat(lookup("en", "antenna").lexemes().getFirst().headword()).isEqualTo("antennae");
+        assertThat(lookup("en", "antennae").lexemes().getFirst().headword()).isEqualTo("antennae");
+        assertThat(lookup("en", "antenna").lexemes().getFirst().headword()).isEqualTo("antenna");
+    }
+
+    @Test
+    void aCompetingHeadwordCannotTakeALexemeOrPartlyReplaceItsOwnEntry() {
+        publishBatch(publication("antenna"), publication("program"));
+        var before = lookup("en", "program");
+        var owner = lookup("en", "antenna");
+        ObjectNode conflict = entry("program");
+        ((ArrayNode) conflict.path("lexemes"))
+                .add(entry("antenna").path("lexemes").get(0));
+        ObjectNode variant = entry("antenna");
+        variant.put("headword", "Antenna");
+        var results = publishBatch(publication(conflict, meta("program")), publication(variant, meta("antenna")));
+        assertThat(results).hasSize(2).allSatisfy(result -> {
+            assertThat(result.accepted()).isFalse();
+            assertThat(result.message()).contains("already owned by antenna", "NOUN #1");
+        });
+        assertThat(lookup("en", "program")).isEqualTo(before);
+        assertThat(lookup("en", "antenna")).isEqualTo(owner);
+        assertThat(lookup("en", "programme").lexemes()).hasSize(2);
+        assertThat(lookups.publishedEntry("en", "Antenna")).isEmpty();
     }
 
     @Test

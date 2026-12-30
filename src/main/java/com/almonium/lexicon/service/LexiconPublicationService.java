@@ -76,6 +76,15 @@ public class LexiconPublicationService {
                     .findByLanguageAndLemmaAndPosAndHomographNo(
                             language, document.lemma(), document.pos(), document.homograph())
                     .orElseGet(Lexeme::new);
+            // Check the entire entry before deleting anything. A new key is also protected against
+            // simultaneous first publications by uq_lexeme_language_lemma_pos_homograph.
+            if (lexeme.getId() != null && !headword.equals(lexeme.getHeadword())) {
+                return EntryPublicationResult.rejected(
+                        language,
+                        headword,
+                        "Lexeme already owned by " + lexeme.getHeadword() + " (" + document.lemma() + " "
+                                + document.pos() + " #" + document.homograph() + ")");
+            }
             placements.add(new Placement(lexeme, document));
         }
 
