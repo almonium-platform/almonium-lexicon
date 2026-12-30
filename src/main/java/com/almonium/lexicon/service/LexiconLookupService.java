@@ -74,7 +74,7 @@ public class LexiconLookupService {
      * The languages a member may ask for an entry in: those the studio's writers write (its
      * {@code prompting.TARGET_LANGUAGES}). The second six since 26 December 2026, on the owner's word.
      */
-    private static final Set<String> WRITER_LANGUAGES =
+    static final Set<String> WRITER_LANGUAGES =
             Set.of("de", "en", "es", "fr", "it", "pt", "nl", "pl", "ru", "sv", "tr", "uk");
 
     private static final int SUGGESTIONS = 3;

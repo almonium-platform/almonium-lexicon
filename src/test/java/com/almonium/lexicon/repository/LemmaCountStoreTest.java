@@ -43,6 +43,30 @@ class LemmaCountStoreTest {
                 .contains(new EntryCount("SV", 1));
     }
 
+    @Test
+    void publishedCoverageCountsSensesOncePerTargetAndKeepsExplanationsSeparate() {
+        var store = new LanguageCoverageStore(jdbc);
+        lexeme("sv", "hus", "NOUN");
+        lexeme("sv", "annan", "ADJ");
+        version("sv", "hus", 1);
+        version("sv", "hus", 2);
+        jdbc.update("""
+                insert into lexicon.sense (id,lexeme_id,position,definition,cefr,no_word)
+                select gen_random_uuid(),id,1,'definition','A2','{"uk":"explanation"}' from lexicon.lexeme
+                """);
+        jdbc.update("""
+                insert into lexicon.sense_gloss(id,sense_id,fluent_language,gloss,rank)
+                select gen_random_uuid(),id,'en','house',n from lexicon.sense cross join generate_series(1,2) n
+                """);
+        assertThat(store.entries()).singleElement().satisfies(r -> assertThat(r).containsEntry("entries", 1L));
+        assertThat(store.meanings())
+                .hasSize(3)
+                .anySatisfy(r -> assertThat(r).containsEntry("target", "en").containsEntry("senses", 1L))
+                .anySatisfy(r -> assertThat(r).containsEntry("target", "uk").containsEntry("notes", 1L));
+        assertThat(store.indexes()).isEmpty();
+        assertThat(store.varieties()).isEmpty();
+    }
+
     void version(String language, String headword, int version) {
         jdbc.update("""
                 insert into lexicon.entry_version (id, language, headword, version, document, built_at)

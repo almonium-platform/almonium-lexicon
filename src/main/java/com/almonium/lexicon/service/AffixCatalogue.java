@@ -71,6 +71,19 @@ public class AffixCatalogue {
         }
     }
 
+    public record GuideCounts(long prefixes, long suffixes, int words) {}
+
+    public Map<String, GuideCounts> coverage() {
+        Map<String, GuideCounts> counts = new HashMap<>();
+        entries.forEach((language, guides) -> counts.put(
+                language,
+                new GuideCounts(
+                        guides.stream().filter(g -> "prefix".equals(g.kind())).count(),
+                        guides.stream().filter(g -> "suffix".equals(g.kind())).count(),
+                        byWord.getOrDefault(language, Map.of()).size())));
+        return counts;
+    }
+
     private void add(AffixEntry guide, String word, String base) {
         var parts = byWord.computeIfAbsent(guide.language(), ignored -> new HashMap<>())
                 .computeIfAbsent(word, ignored -> new ArrayList<>(1));
