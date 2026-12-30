@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.tuple;
 
 import com.almonium.lexicon.ask.Dictionary;
 import com.almonium.lexicon.config.PostgresContainer;
+import com.almonium.lexicon.controller.internal.ClassificationController;
 import com.almonium.lexicon.controller.internal.DictionaryAskController;
 import com.almonium.lexicon.controller.internal.FormationReviewController;
 import com.almonium.lexicon.controller.internal.FormationReviewController.Decision;
@@ -71,6 +72,47 @@ import tools.jackson.databind.node.ObjectNode;
 @SpringBootTest
 @ImportTestcontainers(PostgresContainer.class)
 class LexiconPublicationFlowTest {
+    @Autowired
+    ClassificationController classifications;
+
+    @Test
+    void decksFollowKeysAcrossPublicationAndCombineFacetsOnOneMeaning() {
+        publishBatch(publication("antenna"));
+        var hash = "a".repeat(64);
+        var axis = Map.of("version", 1, "sha", hash);
+        byte[] body = objectMapper.writeValueAsBytes(Map.of(
+                "fingerprint",
+                hash,
+                "topic",
+                axis,
+                "function",
+                axis,
+                "rows",
+                List.of(Map.of(
+                        "key", RADIO_SENSE, "sha", hash, "topics", List.of("devices"), "functions", List.of()))));
+        long ts = Instant.now().getEpochSecond();
+        assertThatThrownBy(() -> classifications.publish(ts, "wrong", body))
+                .isInstanceOf(ResponseStatusException.class);
+        assertThat(classifications.publish(ts, sign(ts, body), body)).containsEntry("changed", 1);
+        assertThat(classifications.publish(ts, sign(ts, body), body)).containsEntry("changed", 0);
+        publishBatch(publication("antenna"));
+        var rules =
+                Map.of("topic", List.of("devices", "animals"), "pos", List.of("NOUN"), "level", List.of("A1", "B2"));
+        var found = ask("deck", List.of("en", "uk", rules, 0, 10));
+        assertThat(found.path("total").asInt()).isOne();
+        assertThat(found.path("items").get(0).path("key").asString()).isEqualTo(RADIO_SENSE.toString());
+        assertThat(found.path("items").get(0).path("example").asString()).contains("roof");
+        assertThat(ask("deck", List.of("de", "uk", rules, 0, 10)).path("total").asInt())
+                .isZero();
+        assertThat(ask("deck", List.of("en", "uk", Map.of("level", List.of("C1"), "topic", List.of("devices")), 0, 10))
+                        .path("total")
+                        .asInt())
+                .isZero();
+        var second = ask("deck", List.of("en", "uk", Map.of("kind", List.of("word")), 1, 1));
+        assertThat(second.path("total").asInt()).isEqualTo(2);
+        assertThat(second.path("items").get(0).path("key").asString()).isEqualTo(INSECT_SENSE.toString());
+    }
+
     private static final String SECRET = "test-publisher-secret";
     private static final String WRITER = "cc-claude-opus-5-5-v4";
     private static final UUID RADIO_SENSE = UUID.fromString("6f900ca0-89af-50ea-a5ad-043ca90b0b0a");
@@ -1424,6 +1466,7 @@ class LexiconPublicationFlowTest {
         questions.put("matchingLanguages", List.of("fr", "antenna"));
         questions.put("suggest", Arrays.asList("en", "ant", null, 5));
         questions.put("sample", List.of("en", "uk", 5));
+        questions.put("deck", List.of("en", "de", Map.of("level", List.of("B2")), 0, 20));
         questions.put("readings", List.of("en", "en-GB"));
         questions.put("detail", Arrays.asList("en", "en-GB", "antenna", null));
         questions.put("definition", List.of("en", "antenna"));

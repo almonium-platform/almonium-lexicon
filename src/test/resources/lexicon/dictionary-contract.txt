@@ -1,6 +1,7 @@
 affixes(String): List<AffixEntry>
 awaited(String, String, int): Wanted
 awaitedSince(String, String, int, String): Wanted
+deck(String, String, Map<String, List<String>>, int, int): DeckPage
 definition(String, String): Optional<String>
 detail(String, String, String, UUID): Optional<WordDetail>
 entryCounts(): List<EntryCount>
@@ -31,6 +32,8 @@ record AffixPattern(baseClass: String, resultClass: String, meaning: String, pro
 record Capabilities(forms: boolean, senseCefr: boolean, ipa: boolean, ipaAudio: boolean, parts: boolean, relations: boolean)
 record ClipView(id: UUID, engine: String, voice: String, pace: BigDecimal, format: String, durationMs: int, status: String, url: String)
 record CueView(kind: String, text: String, difficulty: String)
+record DeckPage(total: long, items: List<DeckSense>)
+record DeckSense(key: UUID, word: String, pos: String, level: String, definition: String, example: String, translation: String)
 record Draft(revision: String, senses: List<DraftSense>)
 record DraftSense(definition: String, example: String)
 record EntryCount(language: String, entries: long)

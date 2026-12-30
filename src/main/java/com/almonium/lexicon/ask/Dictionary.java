@@ -26,6 +26,14 @@ import java.util.UUID;
  * of this interface must list the same methods. Languages are lower-case, as the lexicon spells them.
  */
 public interface Dictionary {
+    /** Page through live dictionary meanings, in level and frequency order. */
+    DeckPage deck(String language, String fluent, Map<String, List<String>> rules, int offset, int limit);
+
+    record DeckPage(long total, List<DeckSense> items) {}
+
+    record DeckSense(
+            UUID key, String word, String pos, String level, String definition, String example, String translation) {}
+
     List<AffixEntry> affixes(String language);
 
     List<WordFormation> formations(String language, String word);

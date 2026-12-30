@@ -8,6 +8,7 @@ import com.almonium.lexicon.dto.response.LexiconSuggestion;
 import com.almonium.lexicon.dto.response.SenseVersion;
 import com.almonium.lexicon.dto.response.Wanted;
 import com.almonium.lexicon.dto.response.WordFormation;
+import com.almonium.lexicon.repository.DeckSenseStore;
 import com.almonium.lexicon.repository.HigherLowerWordStore;
 import com.almonium.lexicon.repository.LemmaCountStore;
 import com.almonium.lexicon.repository.LemmaCountStore.EntryCount;
@@ -42,6 +43,13 @@ public class StoredDictionary implements Dictionary {
     private final WantedWords wantedWords;
     private final WantedWait wantedWait;
     private final HigherLowerWordStore higherLowerWords;
+    private final DeckSenseStore decks;
+
+    @Override
+    public DeckPage deck(String language, String fluent, Map<String, List<String>> rules, int offset, int limit) {
+        return decks.page(language, fluent, rules, offset, limit);
+    }
+
     private final SpellTheSoundStore soundSpellings;
     private final LemmaCountStore sizes;
     private final PublishedWordStore publishedWords;
