@@ -181,31 +181,26 @@ public class LexiconLookupService {
     }
 
     private Optional<LexiconEntryResponse> verbPhrase(String language, String text) {
-        var parsed = Infinitive.parse(language, text);
+        String written = asWritten(text);
+        var parsed = Infinitive.parse(language, written);
         if (parsed.isPresent()) {
-            String bare = parsed.get().bare();
-            Map<Lexeme, LexemeForm> verbs = new LinkedHashMap<>();
-            baseVerbs(language, bare).forEach(verb -> verbs.put(verb, null));
-            if (!verbs.isEmpty()) {
-                return Optional.of(
-                        mapper.toResponse(language, bare, verbs, clipsOf(verbs.keySet()), homophonesOf(verbs)));
-            }
-            return startsWithVerb(language, bare) ? usageOf(language, bare) : Optional.empty();
+            String bare = VerbPhrase.withoutFinalMark(parsed.get().bare());
+            return verbEntry(language, bare)
+                    .or(() -> startsWithVerb(language, bare) ? usageOf(language, bare) : Optional.empty());
         }
-        return basePhrases(language, text)
-                .map(phrase -> usageOf(language, phrase))
+        return VerbPhrase.candidates(usage, language, written)
+                .map(candidate -> candidate.lead().isEmpty()
+                        ? usageOf(language, candidate.phrase())
+                        : verbEntry(language, candidate.phrase()).or(() -> usageOf(language, candidate.phrase())))
                 .flatMap(Optional::stream)
                 .findFirst();
     }
 
-    /** Change just the opening verb. Everything after it must still match an indexed phrase. */
-    private Stream<String> basePhrases(String language, String text) {
-        String written = asWritten(text);
-        int space = written.indexOf(' ');
-        if (space <= 0) return Stream.empty();
-        String first = WordNormalizer.normalize(written.substring(0, space));
-        String rest = written.substring(space);
-        return usage.verbBases(language, first).stream().map(base -> base + rest);
+    private Optional<LexiconEntryResponse> verbEntry(String language, String phrase) {
+        Map<Lexeme, LexemeForm> verbs = new LinkedHashMap<>();
+        baseVerbs(language, phrase).forEach(verb -> verbs.put(verb, null));
+        if (verbs.isEmpty()) return Optional.empty();
+        return Optional.of(mapper.toResponse(language, phrase, verbs, clipsOf(verbs.keySet()), homophonesOf(verbs)));
     }
 
     // A usage may be filed only under its noun, as in "marry into the royal family".
@@ -704,14 +699,10 @@ public class LexiconLookupService {
                             verb.zipf()))
                     .toList();
         } else {
-            String written = asWritten(prefix);
-            int space = written.indexOf(' ');
-            if (space <= 0) return direct;
-            String first = written.substring(0, space);
-            alternatives = basePhrases(language, written)
-                    .flatMap(base -> usage.completions(language, prefixPattern(base), limit).stream())
-                    .map(phrase -> new LexiconSuggestion(
-                            first + phrase.substring(phrase.indexOf(' ')), null, null, null, null))
+            alternatives = VerbPhrase.candidates(usage, language, asWritten(prefix))
+                    .flatMap(candidate -> usage.completions(language, prefixPattern(candidate.phrase()), limit).stream()
+                            .map(candidate::completion))
+                    .map(completion -> new LexiconSuggestion(completion, null, null, null, null))
                     .distinct()
                     .limit(limit)
                     .toList();

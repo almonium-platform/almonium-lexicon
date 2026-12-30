@@ -238,6 +238,40 @@ class LexiconPublicationFlowTest {
     }
 
     @Test
+    void recognizesACompleteVerbPhraseAfterAShortSubjectOrModifier() {
+        publishBatch(publication("program"), publication("antenna"));
+        jdbc.update("""
+                update lexicon.sense set collocations = '["program an antenna", "programmed the radio", "program the radio"]'
+                where sense_key = ?
+                """, RADIO_SENSE);
+        for (String text : List.of(
+                "program an antenna.",
+                "She programmed an antenna",
+                "My sister programmed an antenna.",
+                "They program an antenna",
+                "She has already programmed an antenna!")) {
+            assertThat(lookups.recognizes("en", text)).as(text).isTrue();
+            var match = lookup("en", text);
+            assertThat(match.text()).isEqualTo("program an antenna");
+            assertThat(match.lexemes()).extracting(LexemeView::headword).containsExactly("antenna");
+        }
+        assertThat(lookup("en", "She programmed the radio").text()).isEqualTo("programmed the radio");
+        assertThat(lookup("en", "They program sth to do sth").text()).isEqualTo("program sth to do sth");
+        assertThat(suggestions("en", "My sister programmed an", "uk"))
+                .containsExactly(new LexiconSuggestion("My sister programmed an antenna", null, null, null, null));
+        assertThat(suggestions("en", "She programmed the", "uk")).hasSize(1);
+        for (String text : List.of(
+                "She programmed",
+                "She programmed an antenna today",
+                "She saw an antenna",
+                "Stop. She programmed an antenna",
+                "My sister says she programmed an antenna")) {
+            assertThat(lookups.recognizes("en", text)).as(text).isFalse();
+            assertThat(lookups.search("en", text)).as(text).isEmpty();
+        }
+    }
+
+    @Test
     void matchesAnInflectedOpeningVerbFromListedFormsOrSpellingsOnlyWhenTheRestMatches() {
         publishBatch(publication("program"), publication("antenna"));
         jdbc.update("""
