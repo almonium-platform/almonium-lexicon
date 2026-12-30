@@ -6,6 +6,7 @@ detail(String, String, String, UUID): Optional<WordDetail>
 entryCounts(): List<EntryCount>
 explain(String, String): LexiconMiss
 facts(UUID): Optional<SenseFacts>
+formations(String, String): List<WordFormation>
 lemmas(): List<LemmaCount>
 lookup(String, String): Optional<LexiconEntryResponse>
 matchingLanguages(String, String): List<String>
@@ -63,3 +64,4 @@ record Variant(form: String, when: String)
 record Wanted(word: String, state: WantedState, phase: String, draft: Draft)
 enum WantedState {QUEUED, LATER, WRITING, WRITTEN, FAILED, NOT_WANTED}
 record WordDetail(lemma: String, ipa: String, clipId: UUID, pos: String, definition: String, spellings: List<String>)
+record WordFormation(form: String, kind: String, base: String, baseAvailable: boolean)

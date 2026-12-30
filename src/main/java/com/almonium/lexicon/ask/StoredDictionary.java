@@ -7,6 +7,7 @@ import com.almonium.lexicon.dto.response.LexiconMiss;
 import com.almonium.lexicon.dto.response.LexiconSuggestion;
 import com.almonium.lexicon.dto.response.SenseVersion;
 import com.almonium.lexicon.dto.response.Wanted;
+import com.almonium.lexicon.dto.response.WordFormation;
 import com.almonium.lexicon.repository.HigherLowerWordStore;
 import com.almonium.lexicon.repository.LemmaCountStore;
 import com.almonium.lexicon.repository.LemmaCountStore.EntryCount;
@@ -47,6 +48,11 @@ public class StoredDictionary implements Dictionary {
     private final ReportedWordStore reports;
     private final SenseFactsStore senseFacts;
     private final SenseVersions versions;
+
+    @Override
+    public List<WordFormation> formations(String language, String word) {
+        return catalogue.formations(language, word);
+    }
 
     @Override
     public List<AffixEntry> affixes(String language) {

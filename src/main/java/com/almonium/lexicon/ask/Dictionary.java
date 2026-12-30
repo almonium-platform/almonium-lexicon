@@ -7,6 +7,7 @@ import com.almonium.lexicon.dto.response.LexiconMiss;
 import com.almonium.lexicon.dto.response.LexiconSuggestion;
 import com.almonium.lexicon.dto.response.SenseVersion;
 import com.almonium.lexicon.dto.response.Wanted;
+import com.almonium.lexicon.dto.response.WordFormation;
 import com.almonium.lexicon.repository.LemmaCountStore.EntryCount;
 import com.almonium.lexicon.repository.LemmaCountStore.LemmaCount;
 import com.almonium.lexicon.repository.ReportedWordStore.Target;
@@ -26,6 +27,8 @@ import java.util.UUID;
  */
 public interface Dictionary {
     List<AffixEntry> affixes(String language);
+
+    List<WordFormation> formations(String language, String word);
 
     Optional<LexiconEntryResponse> lookup(String language, String text);
 

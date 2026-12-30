@@ -3,8 +3,14 @@ package com.almonium.lexicon.service;
 import com.almonium.lexicon.dto.response.AffixEntry;
 import com.almonium.lexicon.dto.response.AffixEntry.AffixExample;
 import com.almonium.lexicon.dto.response.AffixEntry.AffixPattern;
+import com.almonium.lexicon.dto.response.WordFormation;
 import com.almonium.lexicon.repository.LexemeRepository;
+import java.io.BufferedReader;
 import java.io.IOException;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
@@ -19,6 +25,10 @@ import tools.jackson.databind.ObjectMapper;
 @Component
 public class AffixCatalogue {
     private final Map<String, List<AffixEntry>> entries;
+
+    private record Part(String form, String kind, String base) {}
+
+    private final Map<String, Map<String, List<Part>>> byWord = new HashMap<>();
     private final LexemeRepository lexemes;
 
     public AffixCatalogue(ObjectMapper mapper, LexemeRepository lexemes) throws IOException {
@@ -28,7 +38,50 @@ public class AffixCatalogue {
                     .without(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES)
                     .readValue(source);
             entries = all.stream().collect(Collectors.groupingBy(AffixEntry::language));
+            for (var guide : all) {
+                for (var pattern : guide.patterns()) {
+                    for (var example : pattern.examples()) {
+                        add(guide, example.word(), example.base());
+                    }
+                }
+            }
         }
+        var guides = entries.entrySet().stream()
+                .collect(Collectors.toMap(
+                        Map.Entry::getKey,
+                        e -> e.getValue().stream().collect(Collectors.toMap(AffixEntry::form, guide -> guide))));
+        try (var input = new ClassPathResource("lexicon/formations.tsv").getInputStream();
+                var reader = new BufferedReader(new InputStreamReader(input, StandardCharsets.UTF_8))) {
+            String line;
+            while ((line = reader.readLine()) != null) {
+                var row = line.split("\t", -1);
+                if (row.length != 4 || row[1].isBlank() || row[2].isBlank() || row[1].equals(row[2])) {
+                    throw new IOException("Invalid formation: " + line);
+                }
+                var guide = guides.getOrDefault(row[0], Map.of()).get(row[3]);
+                if (guide == null) throw new IOException("Unknown formation guide: " + line);
+                add(guide, row[1], row[2]);
+            }
+        }
+    }
+
+    private void add(AffixEntry guide, String word, String base) {
+        var parts = byWord.computeIfAbsent(guide.language(), ignored -> new HashMap<>())
+                .computeIfAbsent(word, ignored -> new ArrayList<>(1));
+        var part = new Part(guide.form(), guide.kind(), base);
+        if (!parts.contains(part)) parts.add(part);
+    }
+
+    /** Exact spelling and case only. A missing base stays readable without a dead link. */
+    public List<WordFormation> formations(String language, String word) {
+        var code = language.toLowerCase(Locale.ROOT);
+        var parts = byWord.getOrDefault(code, Map.of()).get(word);
+        if (parts == null) return List.of();
+        var published =
+                lexemes.publishedHeadwords(code, parts.stream().map(Part::base).toList());
+        return parts.stream()
+                .map(p -> new WordFormation(p.form(), p.kind(), p.base(), published.contains(p.base())))
+                .toList();
     }
 
     /** Check the whole language in one read. Examples remain useful even before either page exists. */
