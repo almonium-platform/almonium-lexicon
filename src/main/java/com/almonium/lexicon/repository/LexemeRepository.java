@@ -206,14 +206,15 @@ public interface LexemeRepository extends JpaRepository<Lexeme, UUID> {
                 select l.id, l.headword, l.pos, l.grammar, l.zipf, 0 as via_form, lower(l.headword) = :exact as exact_match
                 from lexicon.lexeme l
                 where l.language = :language and lower(l.headword) like :pattern
+                  and (not :verbsOnly or l.pos in ('VERB','AUX'))
                 union all
                 select l.id, l.headword, l.pos, l.grammar, l.zipf, 1, f.normalized_form = :exact
                 from lexicon.lexeme_form f join lexicon.lexeme l on l.id = f.lexeme_id
-                where f.language = :language and f.normalized_form like :pattern
+                where not :verbsOnly and f.language = :language and f.normalized_form like :pattern
                 union all
                 select l.id, l.headword, l.pos, l.grammar, l.zipf, 1, a.normalized_alias = :exact
                 from lexicon.entry_alias a join lexicon.lexeme l on l.language = a.language and l.headword = a.headword
-                where a.language = :language and a.normalized_alias like :pattern
+                where not :verbsOnly and a.language = :language and a.normalized_alias like :pattern
             ), best as (
                 select distinct on (lower(m.headword)) m.*
                 from matches m
@@ -222,7 +223,7 @@ public interface LexemeRepository extends JpaRepository<Lexeme, UUID> {
             ), phrases as materialized (
                 select distinct on (u.normalized) u.normalized, u.phrase
                 from lexicon.usage_phrase u
-                where u.language = :language and u.normalized like :pattern
+                where :includeUsage and u.language = :language and u.normalized like :pattern
                 order by u.normalized
                 limit :limit
             ), candidates as (
@@ -242,7 +243,7 @@ public interface LexemeRepository extends JpaRepository<Lexeme, UUID> {
                        case when s.approved then 'APPROVED_UNWRITTEN' else 'INDEX_NOT_APPROVED' end,
                        case when s.approved then 3 else 4 end, s.normalized = :exact
                 from lexicon.suggestion_word s
-                where s.language = :language and s.normalized like :pattern
+                where not :verbsOnly and s.language = :language and s.normalized like :pattern
                   and not exists (select 1 from phrases p where p.normalized = s.normalized)
                   and not exists (select 1 from best b where lower(b.headword) = s.normalized)
                   and not exists (select 1 from lexicon.lexeme_form f
@@ -285,7 +286,9 @@ public interface LexemeRepository extends JpaRepository<Lexeme, UUID> {
             @Param("pattern") String pattern,
             @Param("exact") String exact,
             @Param("fluent") String fluent,
-            @Param("limit") int limit);
+            @Param("limit") int limit,
+            @Param("verbsOnly") boolean verbsOnly,
+            @Param("includeUsage") boolean includeUsage);
 
     interface SuggestionRow {
         String getAvailability();

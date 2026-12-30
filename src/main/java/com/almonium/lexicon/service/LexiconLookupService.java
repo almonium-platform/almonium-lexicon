@@ -115,11 +115,12 @@ public class LexiconLookupService {
             return !found.get().abbreviations().isEmpty();
         }
         if (usage.contains(language, WordNormalizer.normalize(text))) return true;
-        if (text.indexOf('/') >= 0) {
-            return lookup(language, text).isPresent();
-        }
-        return suggestionIndex.exact(language, WordNormalizer.normalize(text)).isPresent()
-                || lookup(language, text).isPresent();
+        return (text.indexOf('/') < 0
+                        && suggestionIndex
+                                .exact(language, WordNormalizer.normalize(text))
+                                .isPresent())
+                || lookup(language, text).isPresent()
+                || infinitive(language, text).isPresent();
     }
 
     /** What a word names and the abbreviations written as the word with its point. */
@@ -168,13 +169,43 @@ public class LexiconLookupService {
 
     /** Search can also open a usage under its parent. WantedWords still checks for an entry of its own. */
     public Optional<LexiconEntryResponse> search(String language, String text) {
-        return lookup(language, text).or(() -> {
-            var senses = usage.matching(language, WordNormalizer.normalize(text));
-            if (senses.isEmpty()) return Optional.empty();
-            var groups = senses.stream()
-                    .collect(Collectors.groupingBy(Sense::getLexeme, LinkedHashMap::new, Collectors.toList()));
-            return Optional.of(mapper.usage(language, text, groups, clipsOf(groups.keySet())));
+        return lookup(language, text).or(() -> usageOf(language, text)).or(() -> infinitive(language, text));
+    }
+
+    private Optional<LexiconEntryResponse> usageOf(String language, String text) {
+        var senses = usage.matching(language, WordNormalizer.normalize(text));
+        if (senses.isEmpty()) return Optional.empty();
+        var groups = senses.stream()
+                .collect(Collectors.groupingBy(Sense::getLexeme, LinkedHashMap::new, Collectors.toList()));
+        return Optional.of(mapper.usage(language, text, groups, clipsOf(groups.keySet())));
+    }
+
+    private Optional<LexiconEntryResponse> infinitive(String language, String text) {
+        return Infinitive.parse(language, text).flatMap(parsed -> {
+            String bare = parsed.bare();
+            Map<Lexeme, LexemeForm> verbs = new LinkedHashMap<>();
+            baseVerbs(language, bare).forEach(verb -> verbs.put(verb, null));
+            if (!verbs.isEmpty()) {
+                return Optional.of(
+                        mapper.toResponse(language, bare, verbs, clipsOf(verbs.keySet()), homophonesOf(verbs)));
+            }
+            return startsWithVerb(language, bare) ? usageOf(language, bare) : Optional.empty();
         });
+    }
+
+    // A usage may be filed only under its noun, as in "marry into the royal family".
+    private boolean startsWithVerb(String language, String text) {
+        int space = text.indexOf(' ');
+        return space > 0
+                && baseVerbs(language, text.substring(0, space)).findAny().isPresent();
+    }
+
+    private Stream<Lexeme> baseVerbs(String language, String text) {
+        String normalized = WordNormalizer.normalize(text);
+        Map<Lexeme, LexemeForm> direct = new LinkedHashMap<>();
+        lexemeRepository.findByLanguageAndNormalizedWord(language, normalized).forEach(word -> direct.put(word, null));
+        return withAliases(language, normalized, text, direct).keySet().stream()
+                .filter(word -> VERB.equals(word.getPos()) || "AUX".equals(word.getPos()));
     }
 
     public Optional<LexiconEntryResponse> lookup(String language, String text) {
@@ -642,9 +673,42 @@ public class LexiconLookupService {
 
     /** Up to {@code limit} headwords beginning with {@code prefix}, glossed in {@code fluent} where the entry can. */
     public List<LexiconSuggestion> suggest(String language, String prefix, String fluent, int limit) {
+        var direct = suggestions(language, prefix, fluent, limit, false, true);
+        var parsed = Infinitive.parse(language, prefix).filter(it -> it.bare().length() >= 2);
+        if (parsed.isEmpty()) return direct;
+        var infinitive = parsed.get();
+        var verbs = suggestions(
+                language, infinitive.bare(), fluent, limit, true, startsWithVerb(language, infinitive.bare()));
+        Map<String, LexiconSuggestion> rows = new LinkedHashMap<>();
+        direct.forEach(row -> rows.put(WordNormalizer.normalize(row.headword()), row));
+        for (var verb : verbs) {
+            String spelling = infinitive.marker() + " " + verb.headword();
+            var marked = new LexiconSuggestion(spelling, verb.pos(), verb.gender(), verb.gloss(), verb.zipf());
+            rows.merge(
+                    WordNormalizer.normalize(spelling),
+                    marked,
+                    (existing, fallback) -> "SERVED_BY_LEXICON".equals(existing.availability()) ? existing : fallback);
+        }
+        String exact = WordNormalizer.normalize(prefix);
+        return rows.entrySet().stream()
+                .sorted(Comparator.comparing(row -> !row.getKey().equals(exact)))
+                .limit(limit)
+                .map(Map.Entry::getValue)
+                .toList();
+    }
+
+    private List<LexiconSuggestion> suggestions(
+            String language, String prefix, String fluent, int limit, boolean verbsOnly, boolean includeUsage) {
         String escaped = WordNormalizer.normalize(prefix).replaceAll("([\\\\%_])", "\\\\$1");
         return lexemeRepository
-                .suggest(language, escaped + "%", WordNormalizer.normalize(prefix), fluent, limit)
+                .suggest(
+                        language,
+                        escaped + "%",
+                        WordNormalizer.normalize(prefix),
+                        fluent,
+                        limit,
+                        verbsOnly,
+                        includeUsage)
                 .stream()
                 .map(row -> new LexiconSuggestion(
                         row.getHeadword(),

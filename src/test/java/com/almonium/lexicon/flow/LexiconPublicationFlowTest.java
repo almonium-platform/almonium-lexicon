@@ -121,6 +121,41 @@ class LexiconPublicationFlowTest {
     }
 
     @Test
+    void acceptsAnInfinitiveMarkerOnlyBeforeVerbsAndTheirExactUsages() {
+        publishBatch(publication("program"), publication("antenna"));
+        jdbc.update("""
+                update lexicon.sense set collocations = '["program an antenna", "to program a radio", "a radio antenna"]'
+                where sense_key = ?
+                """, RADIO_SENSE);
+        assertThat(lookup("en", "TO program").lexemes())
+                .extracting(LexemeView::pos)
+                .containsExactly("VERB");
+        assertThat(lookups.recognizes("en", "to program an antenna")).isTrue();
+        var phrase = lookup("en", "to program an antenna");
+        assertThat(phrase.usageMatch()).isTrue();
+        assertThat(phrase.text()).isEqualTo("program an antenna");
+        assertThat(phrase.lexemes()).extracting(LexemeView::headword).containsExactly("antenna");
+        assertThat(lookup("en", "to program sth to do sth").usageMatch()).isTrue();
+        assertThat(lookup("en", "to program a radio").text()).isEqualTo("to program a radio");
+        for (String invalid : List.of(
+                "to antenna",
+                "to a radio antenna",
+                "to programming",
+                "to to program",
+                "zu program",
+                "to program something else")) {
+            assertThat(lookups.search("en", invalid)).as(invalid).isEmpty();
+            assertThat(lookups.recognizes("en", invalid)).as(invalid).isFalse();
+        }
+        assertThat(suggestions("en", "to program an", "uk"))
+                .containsExactly(new LexiconSuggestion("to program an antenna", null, null, null, null));
+        assertThat(suggestions("en", "to prog", "uk"))
+                .anyMatch(row -> row.headword().equals("to program") && "VERB".equals(row.pos()));
+        assertThat(suggestions("en", "to ant", "uk")).isEmpty();
+        assertThat(lookups.publishedEntry("en", "to program")).isEmpty();
+    }
+
+    @Test
     void searchesLiteralUsageAcrossSensesWithoutTurningItIntoAnEntry() {
         publishBatch(publication("program"), publication("antenna"));
         jdbc.update(
